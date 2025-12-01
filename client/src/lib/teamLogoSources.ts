@@ -93,6 +93,18 @@ export function isNationalTeam(
   const teamName = team.name.toLowerCase();
   const leagueName = leagueContext?.name?.toLowerCase() || '';
 
+  // Immediate override: common domestic club leagues should always be treated as club competitions
+  const domesticClubLeagues = [
+    'ligue 1', 'ligue1', 'league 1', 'premier league', 'epl', 'la liga', 'laliga',
+    'serie a', 'bundesliga', 'eredivisie', 'primeira liga', 'liga nos', 'super lig',
+    'mls', 'major league soccer', 'j1 league', 'k league', 'a-league', 'championship',
+    'ligue 2', 'segunda division', '2. bundesliga', 'serie b'
+  ];
+  if (leagueName && domesticClubLeagues.some(l => leagueName.includes(l))) {
+    console.log(`🏟️ [isNationalTeam] Domestic club league detected: "${leagueName}" → treat "${teamName}" as club team`);
+    return false;
+  }
+
   // Enhanced national team detection patterns
   const nationalTeamPatterns = [
     // Direct country names

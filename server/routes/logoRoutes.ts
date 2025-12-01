@@ -1,7 +1,8 @@
 import express from 'express';
 import https from 'https';
 import http from 'http';
-import fetch from 'node-fetch'; // Ensure node-fetch is installed
+import fetch from 'node-fetch';
+import sharp from 'sharp';
 
 // Mock/Placeholder for external services and utilities
 // In a real application, these would be imported from their respective modules
@@ -32,7 +33,7 @@ const teamLogoUtils = {
 
 const router = express.Router();
 
-// League logo proxy endpoint
+// League logo proxy endpoint (PNG, cached)
 router.get('/league-logo/:leagueId', async (req, res) => {
   const { leagueId } = req.params;
 
@@ -42,6 +43,20 @@ router.get('/league-logo/:leagueId', async (req, res) => {
     // Try API-Sports media URL
     const apiSportsUrl = `https://media.api-sports.io/football/leagues/${leagueId}.png`;
     console.log(`📡 [Logo Proxy] Attempting to fetch from: ${apiSportsUrl}`);
+
+    // In-memory cache
+    const cacheKey = `league-png-${leagueId}`;
+    const cached = logoCache.get(cacheKey);
+    if (cached) {
+      res.set({
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=86400',
+        'Content-Length': cached.length,
+        'Access-Control-Allow-Origin': '*'
+      });
+      res.send(cached);
+      return;
+    }
 
     // Create a promise-based HTTP request
     const logoData = await new Promise<Buffer>((resolve, reject) => {
@@ -80,6 +95,7 @@ router.get('/league-logo/:leagueId', async (req, res) => {
       });
     });
 
+    logoCache.set(cacheKey, logoData);
     // Set appropriate headers and send the image
     res.set({
       'Content-Type': 'image/png',
@@ -141,7 +157,7 @@ router.get('/league-logo/:leagueId', async (req, res) => {
 
       // Final fallback
       try {
-        const fallbackPath = '/assets/fallback-logo.svg';
+        const fallbackPath = '/assets/matchdetaillogo/fallback.png';
         console.log(`🔄 [Logo Proxy] Sending fallback for league ${leagueId}: ${fallbackPath}`);
         res.redirect(302, fallbackPath);
       } catch (fallbackError) {
@@ -156,31 +172,44 @@ router.get('/league-logo/:leagueId', async (req, res) => {
 router.get('/league-logo/square/:leagueId', async (req, res) => {
   try {
     const { leagueId } = req.params;
+    const { size = '32' } = req.query as { size?: string };
 
-    console.log(`🔲 [logoRoutes] Square league logo requested for ID: ${leagueId}`);
-
-    // Set proper headers for image response
-    res.set({
-      'Content-Type': 'image/png',
-      'Cache-Control': 'public, max-age=86400', // 24 hours
-      'Access-Control-Allow-Origin': '*'
-    });
-
-    // For now, redirect to regular league logo
-    // In the future, this could return a square version
-    const logoUrl = `https://media.api-sports.io/football/leagues/${leagueId}.png`;
-
-    // Fetch the image and pipe it through
-    const response = await fetch(logoUrl);
-    if (response.ok) {
-      response.body?.pipe(res);
-    } else {
-      console.warn(`⚠️ [logoRoutes] Failed to fetch square logo for league ${leagueId}`);
-      res.redirect(`/api/league-logo/${leagueId}`);
+    const cacheKey = `league-square-${leagueId}-${size}`;
+    const cached = logoCache.get(cacheKey);
+    if (cached) {
+      res.set({
+        'Content-Type': 'image/webp',
+        'Cache-Control': 'public, max-age=86400',
+        'Access-Control-Allow-Origin': '*',
+        'Content-Length': cached.length,
+      });
+      res.send(cached);
+      return;
     }
+
+    const logoUrl = `https://media.api-sports.io/football/leagues/${leagueId}.png`;
+    const response = await fetch(logoUrl);
+    if (!response.ok) {
+      res.redirect(`/api/league-logo/${leagueId}`);
+      return;
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const targetSize = Math.max(24, Math.min(256, parseInt(String(size), 10) || 32));
+    const optimized = await sharp(buffer)
+      .resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+
+    logoCache.set(cacheKey, optimized);
+    res.set({
+      'Content-Type': 'image/webp',
+      'Cache-Control': 'public, max-age=86400',
+      'Access-Control-Allow-Origin': '*',
+      'Content-Length': optimized.length,
+    });
+    res.send(optimized);
   } catch (error) {
-    console.error('Error fetching square league logo:', error);
-    // Fallback to regular league logo endpoint
     res.redirect(`/api/league-logo/${req.params.leagueId}`);
   }
 });
@@ -305,7 +334,7 @@ router.get('/team-logo/:teamId', async (req, res) => {
   }
 });
 
-// Square team logo proxy endpoint
+// Square team logo proxy endpoint (optimized WebP + cache)
 router.get('/team-logo/square/:teamId', async (req, res) => {
   const { teamId } = req.params;
   const { size = '64', sport = 'football', teamName } = req.query;
@@ -313,7 +342,6 @@ router.get('/team-logo/square/:teamId', async (req, res) => {
   try {
     console.log(`🔲 [Logo Proxy] Fetching square team logo for ID: ${teamId}, sport: ${sport}${teamName ? ` (${teamName})` : ''}`);
 
-    // Check if this appears to be a national team that shouldn't use this endpoint
     const nationalTeamNames = ['Iraq', 'Pakistan', 'Australia', 'Yemen', 'Singapore', 'Malaysia', 'Lebanon', 'Kuwait', 'Myanmar', 'Uzbekistan', 'Sri Lanka', 'Vietnam', 'Bangladesh'];
     if (teamName && nationalTeamNames.some(country => teamName.toString().includes(country))) {
       console.log(`🌍 [Logo Proxy] Square endpoint detected national team ${teamName}, redirecting to fallback`);
@@ -324,7 +352,20 @@ router.get('/team-logo/square/:teamId', async (req, res) => {
     const sportPath = sport === 'basketball' ? 'basketball' : 'football';
     const apiSportsUrl = `https://media.api-sports.io/${sportPath}/teams/${teamId}.png`;
 
-    const logoData = await new Promise<Buffer>((resolve, reject) => {
+    const cacheKey = `team-square-${sportPath}-${teamId}-${size}`;
+    const cached = logoCache.get(cacheKey);
+    if (cached) {
+      res.set({
+        'Content-Type': 'image/webp',
+        'Cache-Control': 'public, max-age=604800',
+        'Access-Control-Allow-Origin': '*',
+        'Content-Length': cached.length,
+      });
+      res.send(cached);
+      return;
+    }
+
+    const sourcePng = await new Promise<Buffer>((resolve, reject) => {
       const request = https.get(apiSportsUrl, {
         timeout: 10000,
         headers: {
@@ -339,67 +380,53 @@ router.get('/team-logo/square/:teamId', async (req, res) => {
 
         const chunks: Buffer[] = [];
         response.on('data', (chunk) => chunks.push(chunk));
-        response.on('end', () => {
-          const buffer = Buffer.concat(chunks);
-          resolve(buffer);
-        });
+        response.on('end', () => resolve(Buffer.concat(chunks)));
       });
-
       request.on('error', reject);
-      request.on('timeout', () => {
-        request.destroy();
-        reject(new Error('Request timeout'));
-      });
+      request.on('timeout', () => { request.destroy(); reject(new Error('Request timeout')); });
     });
 
+    const targetSize = Math.max(24, Math.min(256, parseInt(String(size), 10) || 64));
+    const optimized = await sharp(sourcePng)
+      .resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+
+    logoCache.set(cacheKey, optimized);
     res.set({
-      'Content-Type': 'image/png',
-      'Cache-Control': 'public, max-age=86400',
-      'Content-Length': logoData.length,
+      'Content-Type': 'image/webp',
+      'Cache-Control': 'public, max-age=604800',
+      'Content-Length': optimized.length,
       'Access-Control-Allow-Origin': '*'
     });
-
-    res.send(logoData);
-    console.log(`✅ [Logo Proxy] Successfully proxied square team logo for ID: ${teamId}`);
-
+    res.send(optimized);
+    console.log(`✅ [Logo Proxy] Served optimized WEBP square team logo for ID: ${teamId} (${optimized.length} bytes, ${targetSize}x${targetSize})`);
   } catch (error) {
-    console.error(`❌ [Logo Proxy] Failed to fetch square team logo for ID: ${teamId}:`, error?.message || 'Unknown error');
-    
-    // Try alternative API-Sports URL format with different endpoint
+    console.error(`❌ [Logo Proxy] Failed to fetch/optimize square team logo for ID: ${teamId}:`, (error as any)?.message || 'Unknown error');
     try {
-      console.log(`🔄 [Logo Proxy] Trying alternative endpoint for team ${teamId}`);
+      const sportPath = sport === 'basketball' ? 'basketball' : 'football';
       const altApiUrl = `https://media.api-sports.io/${sportPath}/teams/${teamId}.png`;
-      
-      const response = await fetch(altApiUrl, {
-        method: 'GET',
-        headers: {
-          'User-Agent': 'CS-Sport-App/1.0',
-          'Accept': 'image/png,image/jpeg,image/*,*/*'
-        },
-        signal: AbortSignal.timeout(5000)
-      });
-
+      const response = await fetch(altApiUrl, { method: 'GET', headers: { 'User-Agent': 'CS-Sport-App/1.0', 'Accept': 'image/png,image/jpeg,image/*,*/*' }, signal: AbortSignal.timeout(5000) });
       if (response.ok) {
-        const buffer = await response.arrayBuffer();
-        res.set({
-          'Content-Type': 'image/png',
-          'Cache-Control': 'public, max-age=86400',
-          'Access-Control-Allow-Origin': '*'
-        });
-        res.send(Buffer.from(buffer));
-        console.log(`✅ [Logo Proxy] Alternative endpoint worked for team ${teamId}`);
+        const buffer = Buffer.from(await response.arrayBuffer());
+        const targetSize = Math.max(24, Math.min(256, parseInt(String(size), 10) || 64));
+        const optimized = await sharp(buffer)
+          .resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true })
+          .webp({ quality: 80 })
+          .toBuffer();
+        res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=604800', 'Access-Control-Allow-Origin': '*', 'Content-Length': optimized.length });
+        res.send(optimized);
+        console.log(`✅ [Logo Proxy] Alternative endpoint worked with optimization for team ${teamId}`);
         return;
       }
     } catch (altError) {
-      console.error(`❌ [Logo Proxy] Alternative endpoint also failed for team ${teamId}:`, altError?.message);
+      console.error(`❌ [Logo Proxy] Alternative endpoint also failed for team ${teamId}:`, (altError as any)?.message);
     }
-    
-    // Final fallback
     res.redirect('/assets/matchdetaillogo/fallback.png');
   }
 });
 
-// Circular team logo proxy endpoint
+// Circular team logo proxy endpoint (optimized WebP + cache)
 router.get('/team-logo/circular/:teamId', async (req, res) => {
   const { teamId } = req.params;
   const { size = '32', sport = 'football' } = req.query;
@@ -410,7 +437,20 @@ router.get('/team-logo/circular/:teamId', async (req, res) => {
     const sportPath = sport === 'basketball' ? 'basketball' : 'football';
     const apiSportsUrl = `https://media.api-sports.io/${sportPath}/teams/${teamId}.png`;
 
-    const logoData = await new Promise<Buffer>((resolve, reject) => {
+    const cacheKey = `team-circular-${sportPath}-${teamId}-${size}`;
+    const cached = logoCache.get(cacheKey);
+    if (cached) {
+      res.set({
+        'Content-Type': 'image/webp',
+        'Cache-Control': 'public, max-age=604800',
+        'Access-Control-Allow-Origin': '*',
+        'Content-Length': cached.length,
+      });
+      res.send(cached);
+      return;
+    }
+
+    const logoPng = await new Promise<Buffer>((resolve, reject) => {
       const request = https.get(apiSportsUrl, {
         timeout: 10000,
         headers: {
@@ -425,10 +465,7 @@ router.get('/team-logo/circular/:teamId', async (req, res) => {
 
         const chunks: Buffer[] = [];
         response.on('data', (chunk) => chunks.push(chunk));
-        response.on('end', () => {
-          const buffer = Buffer.concat(chunks);
-          resolve(buffer);
-        });
+        response.on('end', () => resolve(Buffer.concat(chunks)));
       });
 
       request.on('error', reject);
@@ -438,16 +475,21 @@ router.get('/team-logo/circular/:teamId', async (req, res) => {
       });
     });
 
+    const targetSize = Math.max(24, Math.min(256, parseInt(String(size), 10) || 32));
+    const optimized = await sharp(logoPng)
+      .resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+
+    logoCache.set(cacheKey, optimized);
     res.set({
-      'Content-Type': 'image/png',
-      'Cache-Control': 'public, max-age=86400',
-      'Content-Length': logoData.length,
-      'Access-Control-Allow-Origin': '*'
+      'Content-Type': 'image/webp',
+      'Cache-Control': 'public, max-age=604800',
+      'Access-Control-Allow-Origin': '*',
+      'Content-Length': optimized.length,
     });
-
-    res.send(logoData);
-    console.log(`✅ [Logo Proxy] Successfully proxied circular team logo for ID: ${teamId}`);
-
+    res.send(optimized);
+    console.log(`✅ [Logo Proxy] Served optimized WEBP circular team logo for ID: ${teamId} (${optimized.length} bytes)`);
   } catch (error) {
     console.error(`❌ [Logo Proxy] Failed to fetch circular team logo for ID: ${teamId}:`, error);
     res.redirect('/assets/fallback-logo.svg');

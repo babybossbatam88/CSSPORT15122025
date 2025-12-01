@@ -40,6 +40,7 @@ const MyScores = lazy(() => import(/* webpackChunkName: "my-scores" */ "@/pages/
 const AppWithLanguageRouting = () => {
   const [location] = useLocation();
   const { prefetchPage } = usePagePreload();
+  const selectedDate = useSelector((state: RootState) => state.ui.selectedDate);
 
   // Extract language from URL
   const extractLanguageFromUrl = (): string | null => {
@@ -57,7 +58,7 @@ const AppWithLanguageRouting = () => {
   return (
     <Provider store={store}>
       <LanguageProvider initialLanguage={urlLanguage}>
-        <CentralDataProvider>
+        <CentralDataProvider selectedDate={selectedDate || new Date().toISOString().slice(0, 10)}>
           <TooltipProvider>
             <div className="App">
               <Suspense fallback={<BrandedLoading />}>
@@ -80,7 +81,7 @@ const AppWithLanguageRouting = () => {
             {/* Routes with language prefix */}
             <Route path="/:lang" component={Home} />
             <Route path="/:lang/" component={Home} />
-            <Route path="/:lang/football" component={Football} />
+            <Route path="/:lang/football" component={Home} />
             <Route path="/:lang/basketball" component={Basketball} />
             <Route path="/:lang/tv" component={TV} />
             <Route path="/:lang/horse-racing" component={HorseRacing} />

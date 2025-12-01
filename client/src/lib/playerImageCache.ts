@@ -150,32 +150,18 @@ class PlayerImageCache {
 
     console.log(`🔍 [PlayerImageCache] Loading ${forceRefresh ? 'fresh' : 'new'} image for: ${playerName} (${playerId})`);
 
-    // Source 1: Our backend name-based search (most reliable)
-    if (playerName) {
-      try {
-        const nameBasedUrl = `/api/player-photo-by-name?name=${encodeURIComponent(playerName)}`;
-        const isValid = await this.validateImageUrl(nameBasedUrl);
-        if (isValid) {
-          this.setCachedImage(playerId, playerName, nameBasedUrl, 'api', false);
-          return nameBasedUrl;
-        }
-      } catch (error) {
-        console.log(`⚠️ [PlayerImageCache] Name-based search failed for ${playerName}`);
-      }
+    // Prefer official CDN by ID (fast path)
+    if (playerId && playerId > 0) {
+      const apiSportsUrl = `https://media.api-sports.io/football/players/${playerId}.png`;
+      this.setCachedImage(playerId, playerName, apiSportsUrl, 'api', false);
+      return apiSportsUrl;
     }
 
-    // Source 2: API-Sports.io (if ID available)
-    if (playerId && playerId > 0) {
-      try {
-        const apiSportsUrl = `https://media.api-sports.io/football/players/${playerId}.png`;
-        const isValid = await this.validateImageUrl(apiSportsUrl);
-        if (isValid) {
-          this.setCachedImage(playerId, playerName, apiSportsUrl, 'api', false);
-          return apiSportsUrl;
-        }
-      } catch (error) {
-        console.log(`⚠️ [PlayerImageCache] API-Sports failed for ${playerName}`);
-      }
+    // Fallback to our backend name-based resolver
+    if (playerName) {
+      const nameBasedUrl = `/api/player-photo-by-name?name=${encodeURIComponent(playerName)}`;
+      this.setCachedImage(playerId, playerName, nameBasedUrl, 'api', false);
+      return nameBasedUrl;
     }
 
     // Source 3: 365Scores CDN (if ID available)
@@ -217,19 +203,13 @@ class PlayerImageCache {
   // Simplified validation - only test what we can control
   private async validateImageUrl(url: string): Promise<boolean> {
     try {
-      // For local API endpoints
-      if (url.startsWith('/api/')) {
-        const response = await fetch(url, { method: 'HEAD' });
-        return response.ok;
-      }
-
-      // For external URLs, use Image object with timeout
+      // Use Image() for both local and external URLs to validate actual GET load
       return new Promise((resolve) => {
         const img = new Image();
         const timeout = setTimeout(() => {
           img.onload = img.onerror = null;
           resolve(false);
-        }, 2000);
+        }, 2500);
 
         img.onload = () => {
           clearTimeout(timeout);

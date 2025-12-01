@@ -11,7 +11,10 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { format, addDays, parseISO } from "date-fns";
+import { format, addDays, parseISO, differenceInCalendarDays } from "date-fns";
+import { buildSlides, classifyByStatus, pickTopLeagueIdsByCount } from "@/lib/featuredSort";
+import { useAppSelector, RootState } from "@/lib/store";
+import { selectFixturesByDate } from "@/lib/store";
 import { useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { fixtureCache } from "@/lib/fixtureCache";
@@ -25,9 +28,9 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation, useLanguage } from "@/contexts/LanguageContext";
 import { smartLeagueCountryTranslation } from "@/lib/smartLeagueCountryTranslation";
+import MyNewLeague2 from "./MyNewLeague2";
 
-import { RoundBadge } from "@/components/ui/round-badge";
-import MatchCard from "./MatchCard"; // Assuming MatchCard component exists
+// Removed unused MatchCard import
 
 // Popular teams data from the same source as PopularTeamsList
 const POPULAR_TEAMS_DATA = [
@@ -236,11 +239,23 @@ const FEATURED_MATCH_LEAGUE_IDS = [
   39, 140, 135, 78, 61, 2, 3, 5, 1, 4, 15, 38, 32, 850, 9, 16, 45, 550, 531,
 ];
 
+const EXCLUDED_COUNTRIES_SET = new Set(["Brazil", "Argentina", "Chile", "Russia", "Colombia"]);
+const isValidFixture = (f: any) => !!(f && f.fixture && f.league && f.teams && f.teams.home && f.teams.away && f.league.name && f.league.country);
+const excludeByRules = (f: any) => {
+  const leagueName = String(f.league.name || "").toLowerCase();
+  const country = String(f.league.country || "");
+  if (leagueName.includes("segunda division") || leagueName.includes("segunda división")) return false;
+  if (EXCLUDED_COUNTRIES_SET.has(country)) return false;
+  const home = f.teams.home;
+  const away = f.teams.away;
+  return isPopularTeamMatch(home.name || "", away.name || "", home.id, away.id, f.league.id);
+};
+
 // Explicitly excluded leagues
 const EXPLICITLY_EXCLUDED_LEAGUE_IDS = [
   848, 169, 940, 85, 80, 84, 87, 86, 41, 772, 62, 931, 59, 60, 869, 180, 67, 68, 69,
 ]; // UEFA Europa Conference League, Regionalliga - Bayern, League 940, Regionalliga - Nordost, 3. Liga, Regionalliga - Nord, Regionalliga - West, Regionalliga - SudWest, League One, League 772, Ligue 2, Non League Premier - Southern Central, League 59, League 60, CECAFA Club Cup, National 2 - Group A
-const PRIORITY_LEAGUE_IDS = [39, 140, 78, 2, 15, 38, 32, 29, 850, 22, 45, 550, 531]; // Premier League first, then La Liga, Bundesliga (78), UEFA Champions League, FIFA Club World Cup, UEFA U21 Championship, CONCACAF Gold Cup, FA Cup, League 550, League 531
+const PRIORITY_LEAGUE_IDS = [39, 3, 140, 78, 2, 15, 38, 32, 29, 850, 22, 45, 550, 531]; // Premier League first, then UEFA Europa League (3), then La Liga, Bundesliga (78), UEFA Champions League, FIFA Club World Cup, UEFA U21 Championship, CONCACAF Gold Cup, FA Cup, League 550, League 531
 
 interface FeaturedMatch {
   fixture: {
@@ -248,10 +263,10 @@ interface FeaturedMatch {
     date: string;
     status: {
       short: string;
-      long: string;
+      long?: string;
       elapsed?: number;
-      season: number;
-      rounds: string;
+      season?: number;
+      rounds?: string;
     };
     venue?: {
       id?: number;
@@ -263,7 +278,7 @@ interface FeaturedMatch {
     id: number;
     name: string;
     country: string;
-    logo: string;
+    logo?: string;
     round?: string;
   };
   teams: {
@@ -350,6 +365,34 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
   const [fixturesByLeague, setFixturesByLeague] = useState<Record<number, FeaturedMatch[]>>({});
   const [expandedLeagues, setExpandedLeagues] = useState<Set<string>>(new Set());
   const [starredMatches, setStarredMatches] = useState<Set<number>>(new Set());
+  const [slideDirection, setSlideDirection] = useState(0);
+  const [providerFixturesByDate, setProviderFixturesByDate] = useState<Record<string, FeaturedMatch[]>>({});
+  const [loaderCount, setLoaderCount] = useState(2);
+  const deferredFeaturedMatches = React.useDeferredValue(featuredMatches);
+  const [isPending, startTransition] = React.useTransition();
+  useEffect(() => {
+    const t1 = setTimeout(() => setLoaderCount(4), 1500);
+    const t2 = setTimeout(() => setLoaderCount(6), 3000);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
+
+  const toDateStr = useCallback((d: Date | string) => {
+    const dd = typeof d === "string" ? new Date(d) : d;
+    return format(dd, "yyyy-MM-dd");
+  }, []);
+
+  const handleFixturesLoadForDate = useCallback(
+    (dateStr: string) => (fixtures: any[]) => {
+      const filtered = Array.isArray(fixtures)
+        ? fixtures.filter(isValidFixture).filter(excludeByRules)
+        : [];
+      setProviderFixturesByDate((prev) => ({ ...prev, [dateStr]: filtered }));
+    },
+    [],
+  );
 
   const {
     translateTeamName,
@@ -361,6 +404,26 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
   const { t } = useTranslation();
 
   const mountedRef = useRef(false);
+
+  useEffect(() => {
+    const day = deferredFeaturedMatches[selectedDay];
+    const matches = day?.matches || [];
+    const top = matches.slice(0, 8);
+    const prefetch = (src?: string) => {
+      if (!src) return;
+      try {
+        const img = new Image();
+        img.decoding = 'async';
+        img.loading = 'eager' as any;
+        img.src = src;
+      } catch {}
+    };
+    top.forEach((m) => {
+      if (m?.teams?.home?.id) prefetch(`/api/team-logo/square/${m.teams.home.id}?size=64`);
+      if (m?.teams?.away?.id) prefetch(`/api/team-logo/square/${m.teams.away.id}?size=64`);
+      if (m?.league?.id) prefetch(`/api/league-logo/${m.league.id}`);
+    });
+  }, [deferredFeaturedMatches, selectedDay]);
 
   const fetchRoundsForLeague = useCallback(
     async (leagueId: number, season: number) => {
@@ -390,7 +453,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     [roundsCache],
   );
 
-  // Check if a match ended more than 2 hours ago (performance optimization)
+  // Check if a match ended more than 12 hours ago (keep more ended matches visible)
   const isMatchOldEnded = useCallback((fixture: any): boolean => {
     const status = fixture.fixture?.status?.short;
     const isEnded = [
@@ -409,8 +472,8 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     const matchDate = new Date(fixture.fixture.date);
     const hoursAgo = (Date.now() - matchDate.getTime()) / (1000 * 60 * 60);
 
-    // Use 2-hour rule for better performance
-    return hoursAgo > 2;
+    // Use 12-hour rule to allow most of today's ended matches to appear
+    return hoursAgo > 12;
   }, []);
 
   const fetchFeaturedMatches = useCallback(
@@ -743,7 +806,12 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
               console.log(`✅ [MyHomeFeaturedMatchNew] Filtered to ${priorityFixtures.length} priority league fixtures from ${allDateFixtures.length} total`);
             }
           } catch (error) {
-            console.error(`❌ [MyHomeFeaturedMatchNew] Error fetching date-based fixtures:`, error);
+            const isAbort = (error as any)?.name === "AbortError";
+            if (isAbort) {
+              console.warn(`⚠️ [MyHomeFeaturedMatchNew] Date-based fetch aborted by timeout`);
+            } else {
+              console.error(`❌ [MyHomeFeaturedMatchNew] Error fetching date-based fixtures:`, error);
+            }
           }
           
           // Convert map to array
@@ -771,9 +839,9 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                     // Must have valid teams, be from popular leagues, not priority leagues, and NOT be live
                     const hasValidTeams =
                       fixture.teams?.home?.name && fixture.teams?.away?.name;
-                    const isNotLive = !isLiveMatch(
+                    const includeByStatusLiveEnded = isLiveMatch(
                       fixture.fixture.status.short,
-                    );
+                    ) || ["FT","AET","PEN"].includes(fixture.fixture.status.short);
                     const isNotPriorityLeague = !priorityLeagueIds.includes(
                       fixture.league?.id,
                     );
@@ -797,31 +865,20 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                       "P",
                       "INT",
                     ].includes(status);
-                    if (isCurrentlyLive) {
-                      console.log(
-                        `🔴 [MyHomeFeaturedMatchNew] Preserving live match in date-based search:`,
-                        {
-                          home: fixture.teams?.home?.name,
-                          away: fixture.teams?.away?.name,
-                          league: fixture.league?.name,
-                          status: status,
-                          minutesFromKickoff: minutesFromKickoff.toFixed(1),
-                        },
-                      );
-                      // Skip all-based filtering for live matches
-                      return (
-                        hasValidTeams &&
-                        !isWomensCompetition &&
-                        !isOberligaLeague &&
-                        !isRegionalligaLeague &&
-                        !is3Liga &&
-                        !isTerceraRFEF &&
-                        !isSegundaRFEF &&
-                        !isSerieD &&
-                        !isSerieC &&
-                        !isPrimeraRFEF
-                      );
-                    }
+        if (isCurrentlyLive) {
+          console.log(
+            `🔴 [MyHomeFeaturedMatchNew] Preserving live match in date-based search:`,
+            {
+              home: fixture.teams?.home?.name,
+              away: fixture.teams?.away?.name,
+              league: fixture.league?.name,
+              status: status,
+              minutesFromKickoff: minutesFromKickoff.toFixed(1),
+            },
+          );
+          // Skip all-based filtering for live matches
+                    return hasValidTeams;
+        }
 
                     // Exclude women's competitions and Oberliga leagues
                     const leagueName =
@@ -946,9 +1003,6 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                     const isPopularLeague = POPULAR_LEAGUES.some(
                       (league) => league.id === fixture.league?.id,
                     );
-                    const isFromPopularCountry = POPULAR_LEAGUES.some(
-                      (league) => league.country.toLowerCase() === country,
-                    );
 
                     // Check if it's an international competition
                     const isInternationalCompetition =
@@ -1010,10 +1064,11 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                       return false;
                     };
 
+                    const includeByStatusLiveEnded2 = isLiveMatch(status) || ["FT","AET","PEN"].includes(status);
                     return (
                       hasValidTeams &&
-                      isNotLive &&
-                      isNotPriorityLeague &&
+                      includeByStatusLiveEnded2 &&
+                      isPopularLeague &&
                       !isWomensCompetition &&
                       !isOberligaLeague &&
                       !isRegionalligaLeague &&
@@ -1022,11 +1077,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                       !isSegundaRFEF &&
                       !isSerieD &&
                       !isSerieC &&
-                      !isPrimeraRFEF &&
-                      (isPopularLeague ||
-                        isFromPopularCountry ||
-                        isInternationalCompetition ||
-                        isPopularClubFriendly())
+                      !isPrimeraRFEF
                     );
                   })
                   .map((fixture: any) => ({
@@ -1133,16 +1184,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                       // Skip all filtering for live matches except basic validity
                       return (
                         hasValidTeams &&
-                        isNotDuplicate &&
-                        !isWomensCompetition &&
-                        !isOberligaLeague &&
-                        !isRegionalligaLeague &&
-                        !is3Liga &&
-                        !isTerceraRFEF &&
-                        !isSegundaRFEF &&
-                        !isSerieD &&
-                        !isSerieC &&
-                        !isPrimeraRFEF
+                        isNotDuplicate
                       );
                     }
 
@@ -1267,7 +1309,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
                     return (
                       hasValidTeams &&
-                      isNotLive &&
+                      includeByStatus &&
                       isNotDuplicate &&
                       !isWomensCompetition &&
                       !isOberligaLeague &&
@@ -1280,7 +1322,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                       !isPrimeraRFEF
                     );
                   })
-                  .slice(0, 5) // Limit to prevent overwhelming
+                  .slice(0, 3)
                   .map((fixture: any) => ({
                     fixture: {
                       id: fixture.fixture.id,
@@ -1751,7 +1793,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                 new Date(b.fixture.date).getTime()
               );
             })
-            .slice(0, Math.max(5, Math.floor(maxMatches / dates.length)));
+            .slice(0, 3);
 
           console.log(
             `✅ [MyHomeFeaturedMatchNew] Found ${fixturesForDay.length} featured matches for ${dateInfo.label}`,
@@ -1784,10 +1826,11 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
           }
           leagueMap[leagueId].push(match);
         });
-        setFixturesByLeague(leagueMap);
+        startTransition(() => setFixturesByLeague(leagueMap));
+        setIsLoading(false);
 
         // Update state with the new matches using standings-like preservation logic
-        setFeaturedMatches((prevMatches) => {
+        return startTransition(() => setFeaturedMatches((prevMatches) => {
           // Compare match IDs for efficiency instead of full JSON stringify
           const prevIds = prevMatches.flatMap(day => day.matches.map(m => m.fixture.id)).sort();
           const newIds = uniqueFixtures.map(m => m.fixture.id).sort();
@@ -1819,7 +1862,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
           console.log(`✅ [MyHomeFeaturedMatchNew] No changes detected, preserving existing state like standings cache`);
           return prevMatches;
-        });
+        }));
       } catch (error) {
         console.error("❌ [MyHomeFeaturedMatchNew] Error:", error);
       } finally {
@@ -1898,9 +1941,9 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
       });
 
       // Clear React Query cache for these specific leagues
-      if (typeof window !== "undefined" && window.queryClient) {
+      if (typeof window !== "undefined" && (window as any).queryClient) {
         try {
-          window.queryClient.removeQueries({
+          (window as any).queryClient.removeQueries({
             predicate: (query: any) => {
               const key = query.queryKey?.join("-") || "";
               return (
@@ -1936,21 +1979,12 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
   // Initial fetch and effect for managing selective updates
   useEffect(() => {
-    mountedRef.current = true; // Mark component as mounted
-
-    // Clear caches first to ensure we don't show stale data
-    clearExcludedLeaguesCaches();
-
-    // MUCH longer delay to prevent overwhelming Replit Assistant
-    const timer = setTimeout(() => {
-      fetchFeaturedMatches(true);
-    }, 5000); // Increased from 1000ms to 5000ms
-
+    mountedRef.current = true;
+    fetchFeaturedMatches(true);
     return () => {
-      mountedRef.current = false; // Mark component as unmounted
-      clearTimeout(timer);
+      mountedRef.current = false;
     };
-  }, []); // Empty dependency array ensures this runs only on mount and unmount
+  }, []);
 
   // DISABLED: Smart cache interval management - causes continuous background polling that freezes Replit IDE
   // useEffect(() => {
@@ -2081,6 +2115,15 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     }
   };
 
+  const isValidDate = (d: Date) => !isNaN(d.getTime());
+  const safeFormatDate = (d: Date, fmt: string, fallback = "") => {
+    try {
+      return isValidDate(d) ? format(d, fmt) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
   const getStatusDisplay = (match: FeaturedMatch) => {
     const status = match.fixture.status.short;
     const elapsed = match.fixture.status.elapsed;
@@ -2151,25 +2194,135 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
   };
 
   // Memoize expensive calculations
+  const selectedDateFromUI = useAppSelector((s: RootState) => s.ui.selectedDate);
+  const fixturesByDate = useAppSelector(selectFixturesByDate);
+  const reducedAnimations = useAppSelector((s: RootState) => s.ui.accessibility.reducedAnimations);
   const allMatches = useMemo(() => {
-    return featuredMatches.reduce((acc, dayData) => {
-      return [...acc, ...dayData.matches];
-    }, [] as FeaturedMatch[]);
-  }, [featuredMatches]);
+    const todayStr = toDateStr(new Date());
+    const tomorrowStr = toDateStr(addDays(new Date(), 1));
+    const in2daysStr = toDateStr(addDays(new Date(), 2));
+    const in3daysStr = toDateStr(addDays(new Date(), 3));
+    const laterDates = [4,5].map((d) => toDateStr(addDays(new Date(), d)));
+
+    // Provider fixtures (from MyNewLeague2)
+    const providerToday = (providerFixturesByDate[todayStr] || []).filter(isValidFixture);
+    const providerTomorrow = (providerFixturesByDate[tomorrowStr] || []).filter(isValidFixture);
+    const providerIn2 = (providerFixturesByDate[in2daysStr] || []).filter(isValidFixture);
+    const providerIn3 = (providerFixturesByDate[in3daysStr] || []).filter(isValidFixture);
+    const providerLater = laterDates.flatMap((ds) => (providerFixturesByDate[ds] || [])).filter(isValidFixture);
+
+    const { live: pLive, ended: pEnded, upcoming: pUpcoming } = classifyByStatus(providerToday);
+
+    // Fallback fixtures (from featuredMatches API)
+    const fallbackFlat: FeaturedMatch[] = featuredMatches
+      .reduce((acc, d) => acc.concat(d.matches), [] as FeaturedMatch[])
+      .filter(isValidFixture)
+      .filter(excludeByRules);
+
+    const fallbackForDate = (dateStr: string) =>
+      fallbackFlat.filter((m) => toDateStr(m.fixture.date) === dateStr);
+
+    const { live: fLive, ended: fEnded, upcoming: fUpcoming } = classifyByStatus(
+      fallbackForDate(todayStr),
+    );
+
+    const uniq = (src: FeaturedMatch[]) => {
+      const seen = new Set<number>();
+      return src.filter((m) => {
+        const id = m?.fixture?.id;
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+    };
+
+    const sortByDateAsc = (src: FeaturedMatch[]) =>
+      [...src].sort(
+        (a, b) => new Date(a.fixture.date).getTime() - new Date(b.fixture.date).getTime(),
+      );
+    const offsetOf = (m: FeaturedMatch) =>
+      differenceInCalendarDays(parseISO(toDateStr(m.fixture.date)), parseISO(todayStr));
+
+    // Merge duplicates by fixture id preferring latest status (ended > live > upcoming)
+    const statusRank = (s: string) => {
+      if (["FT","AET","PEN","AWD","WO"].includes(s)) return 3;
+      if (["LIVE","LIV","1H","HT","2H","ET","BT","P","INT"].includes(s)) return 2;
+      return 1; // upcoming or others
+    };
+    const mergePreferLatest = (lists: FeaturedMatch[]) => {
+      const byId: Record<number, FeaturedMatch> = {};
+      for (const m of lists) {
+        const id = m.fixture.id;
+        const prev = byId[id];
+        if (!prev || statusRank(m.fixture.status.short) >= statusRank(prev.fixture.status.short)) {
+          byId[id] = m;
+        }
+      }
+      return Object.values(byId);
+    };
+
+    const todayMerged = mergePreferLatest([
+      ...pLive,
+      ...pEnded,
+      ...pUpcoming,
+      ...fLive,
+      ...fEnded,
+      ...fUpcoming,
+    ]);
+    const { live: todayLiveRaw, ended: todayEndedRaw, upcoming: todayUpcomingRaw } = classifyByStatus(
+      sortByDateAsc(uniq(todayMerged.filter((m) => offsetOf(m) === 0))),
+    );
+    const todayLive = todayLiveRaw;
+    const todayEnded = todayEndedRaw;
+    const todayUpcoming = todayUpcomingRaw;
+
+    const tomorrowList = sortByDateAsc(
+      uniq((providerTomorrow.length ? providerTomorrow : fallbackForDate(tomorrowStr)).filter((m) => offsetOf(m) === 1)),
+    );
+    const in2daysList = sortByDateAsc(
+      uniq((providerIn2.length ? providerIn2 : fallbackForDate(in2daysStr)).filter((m) => offsetOf(m) === 2)),
+    );
+    const in3daysList = sortByDateAsc(
+      uniq((providerIn3.length ? providerIn3 : fallbackForDate(in3daysStr)).filter((m) => offsetOf(m) === 3)),
+    );
+    const laterList = sortByDateAsc(
+      uniq(
+        (providerLater.length
+          ? providerLater
+          : laterDates.flatMap((ds) => fallbackForDate(ds))).filter((m) => {
+            const off = offsetOf(m);
+            return off === 4 || off === 5;
+          }),
+      ),
+    );
+
+    const ordered = buildSlides(
+      [...todayLive],
+      [...todayEnded],
+      [...todayUpcoming],
+      [...tomorrowList],
+      [...in2daysList],
+      [...in3daysList],
+      [...laterList],
+    );
+    return uniq(ordered);
+  }, [providerFixturesByDate, featuredMatches, toDateStr]);
 
   const currentMatch = useMemo(() => {
     return allMatches[currentMatchIndex];
   }, [allMatches, currentMatchIndex]);
 
-  // Fetch rounds data for current match league
   useEffect(() => {
-    if (currentMatch && !roundsCache[`${currentMatch.league.id}-2025`]) {
-      fetchRoundsForLeague(currentMatch.league.id, 2025);
+    if (currentMatchIndex >= allMatches.length && allMatches.length > 0) {
+      setCurrentMatchIndex(0);
     }
-  }, [currentMatch, fetchRoundsForLeague, roundsCache]);
+  }, [allMatches.length, currentMatchIndex]);
+
+  // Round data is provided by fixtures payload (league.round); no extra fetch needed
 
   const handlePrevious = useCallback(() => {
     if (allMatches.length > 0) {
+      setSlideDirection(-1);
       setCurrentMatchIndex((prev) =>
         prev === 0 ? allMatches.length - 1 : prev - 1,
       );
@@ -2178,11 +2331,49 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
   const handleNext = useCallback(() => {
     if (allMatches.length > 0) {
+      setSlideDirection(1);
       setCurrentMatchIndex((prev) =>
         prev === allMatches.length - 1 ? 0 : prev + 1,
       );
     }
   }, [allMatches.length]);
+
+  useEffect(() => {
+    if (!allMatches.length) return;
+    const idx = currentMatchIndex;
+    const nextIdx = (idx + 1) % allMatches.length;
+    const prevIdx = (idx - 1 + allMatches.length) % allMatches.length;
+    const candidates = [allMatches[nextIdx], allMatches[prevIdx]].filter(Boolean) as typeof allMatches;
+    const urls: string[] = [];
+    candidates.forEach((m) => {
+      if (m.league?.id) urls.push(`/api/league-logo/${m.league.id}`);
+      if (m.teams?.home?.id) urls.push(`/api/team-logo/square/${m.teams.home.id}?size=64`);
+      if (m.teams?.away?.id) urls.push(`/api/team-logo/square/${m.teams.away.id}?size=64`);
+    });
+    urls.forEach((u) => {
+      const img = new Image();
+      img.src = u;
+    });
+  }, [allMatches, currentMatchIndex]);
+
+  // Background refresh disabled to prevent UI flicker during frequent updates
+  // Intentionally left blank
+
+  // Optional: expose test runner in dev (run once)
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      try {
+        import("@/lib/featuredSort.test")
+          .then((mod) => {
+            if (typeof (window as any).__featuredSortTestRun === 'undefined') {
+              (window as any).__featuredSortTestRun = true;
+              mod.runFeaturedSortTests();
+            }
+          })
+          .catch(() => {});
+      } catch {}
+    }
+  }, []);
 
   // State for storing extracted logo colors
   const [teamLogoColors, setTeamLogoColors] = useState<Record<string, string>>(
@@ -2285,6 +2476,15 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     [],
   );
 
+  const scheduleIdle = useCallback((fn: () => void) => {
+    const w: any = typeof window !== "undefined" ? window : null;
+    if (w && typeof w.requestIdleCallback === "function") {
+      w.requestIdleCallback(fn);
+    } else {
+      setTimeout(fn, 0);
+    }
+  }, []);
+
   // Extract colors from team logos when match changes
   useEffect(() => {
     if (currentMatch?.teams) {
@@ -2302,20 +2502,19 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
             ? `/api/team-logo/square/${currentMatch.teams.away.id}?size=64`
             : currentMatch.teams.away.logo;
 
-          try {
-            const [homeColor, awayColor] = await Promise.all([
-              extractDominantColorFromLogo(homeLogoUrl, homeTeamName),
-              extractDominantColorFromLogo(awayLogoUrl, awayTeamName),
-            ]);
-
-            setTeamLogoColors((prev) => ({
-              ...prev,
-              [homeTeamName]: homeColor,
-              [awayTeamName]: awayColor,
-            }));
-          } catch (error) {
-            console.warn("Error extracting team colors:", error);
-          }
+          scheduleIdle(async () => {
+            try {
+              const [homeColor, awayColor] = await Promise.all([
+                extractDominantColorFromLogo(homeLogoUrl || "/assets/fallback-logo.svg", homeTeamName || ""),
+                extractDominantColorFromLogo(awayLogoUrl || "/assets/fallback-logo.svg", awayTeamName || ""),
+              ]);
+              setTeamLogoColors((prev) => ({
+                ...prev,
+                [homeTeamName]: homeColor,
+                [awayTeamName]: awayColor,
+              }));
+            } catch {}
+          });
         }
       };
 
@@ -2357,8 +2556,8 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
         const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
         const seconds = Math.floor((diff % (1000 * 60)) / 1000);
 
-        // Only show countdown if match is within 12 hours
-        if (totalHours > 12) {
+        // Show countdown if match is within 24 hours
+        if (totalHours > 24) {
           setCountdownTimer("");
           return;
         }
@@ -2421,9 +2620,9 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
       );
       onMatchCardClick(fixture); // Pass the entire fixture object like standings
     } else {
-      navigate(`/match/${fixture.fixture.id}`);
+      navigate(`/${currentLanguage}/match/${fixture.fixture.id}`);
     }
-  }, [navigate, onMatchCardClick]);
+  }, [navigate, onMatchCardClick, currentLanguage]);
 
   // Toggle star for a match
   const toggleStar = useCallback((matchId: number) => {
@@ -2438,83 +2637,111 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     });
   }, []);
 
-  if (isLoading) {
+  if (isLoading && allMatches.length === 0) {
     return (
-      <Card className="px-0 pt-0 pb-2 relative shadow-md mb-4">
-        <Badge
-          variant="secondary"
-          className="bg-gray-700 text-white text-xs font-medium py-1 px-2 rounded-bl-md absolute top-0 right-0 z-10 pointer-events-none"
-        >
-          Featured Match
-        </Badge>
-        <CardHeader className="pb-2">
-          <div className="flex items-center gap-2 justify-center">
-            <Skeleton className="h-6 w-6 rounded" />
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-4 w-16 rounded-full" />
-          </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="space-y-4">
-            {/* Match status skeleton */}
-            <div className="text-center">
-              <Skeleton className="h-4 w-20 mx-auto mb-2" />
-              <Skeleton className="h-8 w-16 mx-auto" />
+      <>
+        <div style={{ display: "none" }}>
+          {loaderCount >= 1 && (
+            <MyNewLeague2 selectedDate={toDateStr(new Date())} onFixturesLoad={handleFixturesLoadForDate(toDateStr(new Date()))} />
+          )}
+          {loaderCount >= 2 && (
+            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 1))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 1)))} />
+          )}
+          {loaderCount >= 3 && (
+            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 2))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 2)))} />
+          )}
+          {loaderCount >= 4 && (
+            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 3))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 3)))} />
+          )}
+          {loaderCount >= 5 && (
+            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 4))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 4)))} />
+          )}
+          {loaderCount >= 6 && (
+            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 5))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 5)))} />
+          )}
+        </div>
+        <Card className="px-0 pt-0 pb-2 relative shadow-md mb-4">
+          <Badge
+            variant="secondary"
+            className="bg-gray-700 text-white text-xs font-medium py-1 px-2 rounded-bl-md absolute top-0 right-0 z-10 pointer-events-none"
+          >
+            Featured Match
+          </Badge>
+          <CardHeader className="pb-2">
+            <div className="flex items-center gap-2 justify-center">
+              <Skeleton className="h-6 w-6 rounded" />
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-4 w-16 rounded-full" />
             </div>
-
-            {/* Teams display skeleton */}
-            <div className="relative mt-4">
-              <div className="flex relative h-[53px] rounded-md mb-8">
-                <div className="w-full h-full flex justify-between relative">
-                  {/* Home team section */}
-                  <div className="flex items-center w-[45%]">
-                    <Skeleton className="h-16 w-16 rounded-full" />
-                    <Skeleton className="h-6 w-24 ml-4" />
-                  </div>
-
-                  {/* VS section */}
-                  <div className="flex items-center justify-center">
-                    <Skeleton className="h-12 w-12 rounded-full" />
-                  </div>
-
-                  {/* Away team section */}
-                  <div className="flex items-center justify-end w-[45%]">
-                    <Skeleton className="h-6 w-24 mr-4" />
-                    <Skeleton className="h-16 w-16 rounded-full" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Match details skeleton */}
+          </CardHeader>
+          <CardContent className="pt-0">
+            <div className="space-y-4">
               <div className="text-center">
-                <Skeleton className="h-4 w-64 mx-auto" />
+                <Skeleton className="h-4 w-20 mx-auto mb-2" />
+                <Skeleton className="h-8 w-16 mx-auto" />
+              </div>
+              <div className="relative mt-4">
+                <div className="flex relative h-[53px] rounded-md mb-8">
+                  <div className="w-full h-full flex justify-between relative">
+                    <div className="flex items-center w-[45%]">
+                      <Skeleton className="h-16 w-16 rounded-full" />
+                      <Skeleton className="h-6 w-24 ml-4" />
+                    </div>
+                    <div className="flex items-center justify-center">
+                      <Skeleton className="h-12 w-12 rounded-full" />
+                    </div>
+                    <div className="flex items-center justify-end w-[45%]">
+                      <Skeleton className="h-6 w-24 mr-4" />
+                      <Skeleton className="h-16 w-16 rounded-full" />
+                    </div>
+                  </div>
+                </div>
+                <div className="text-center">
+                  <Skeleton className="h-4 w-64 mx-auto" />
+                </div>
+              </div>
+              <div className="flex justify-around border-t border-gray-200 pt-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="flex flex-col items-center">
+                    <Skeleton className="h-5 w-5 mb-1" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-center mt-4 gap-1">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="w-1.5 h-1.5 rounded-full" />
+                ))}
               </div>
             </div>
-
-            {/* Action buttons skeleton */}
-            <div className="flex justify-around border-t border-gray-200 pt-4">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex flex-col items-center">
-                  <Skeleton className="h-5 w-5 mb-1" />
-                  <Skeleton className="h-3 w-16" />
-                </div>
-              ))}
-            </div>
-
-            {/* Navigation indicators skeleton */}
-            <div className="flex justify-center mt-4 gap-1">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="w-1.5 h-1.5 rounded-full" />
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
   return (
     <>
+      <div style={{ display: "none" }}>
+        {loaderCount >= 1 && (
+          <MyNewLeague2 selectedDate={toDateStr(new Date())} onFixturesLoad={handleFixturesLoadForDate(toDateStr(new Date()))} />
+        )}
+        {loaderCount >= 2 && (
+          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 1))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 1)))} />
+        )}
+        {loaderCount >= 3 && (
+          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 2))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 2)))} />
+        )}
+        {loaderCount >= 4 && (
+          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 3))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 3)))} />
+        )}
+        {loaderCount >= 5 && (
+          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 4))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 4)))} />
+        )}
+        {loaderCount >= 6 && (
+          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 5))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 5)))} />
+        )}
+      </div>
       <Card className="px-0 pt-0 pb-2 relative shadow-md mb-4 overflow-hidden bg-white dark:bg-gray-800">
         <Badge
           variant="secondary"
@@ -2529,10 +2756,46 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
         <CardContent className="pt-0">
           {allMatches.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-gray-500 dark:text-gray-400">
-              <p className="text-lg font-medium mb-1">No featured matches</p>
-              <p className="text-sm">Check back later for upcoming games</p>
-            </div>
+            <>
+              <div className="flex items-center gap-2 justify-center pb-2">
+                <Skeleton className="h-6 w-6 rounded" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-16 rounded-full" />
+              </div>
+              <div className="relative mt-4">
+                <div className="flex relative h-[53px] rounded-md mb-8">
+                  <div className="w-full h-full flex justify-between relative">
+                    <div className="flex items-center w-[45%]">
+                      <Skeleton className="h-16 w-16 rounded-full" />
+                      <Skeleton className="h-6 w-24 ml-4" />
+                    </div>
+                    <div className="flex items-center justify-center">
+                      <Skeleton className="h-12 w-12 rounded-full" />
+                    </div>
+                    <div className="flex items-center justify-end w-[45%]">
+                      <Skeleton className="h-6 w-24 mr-4" />
+                      <Skeleton className="h-16 w-16 rounded-full" />
+                    </div>
+                  </div>
+                </div>
+                <div className="text-center">
+                  <Skeleton className="h-4 w-64 mx-auto" />
+                </div>
+              </div>
+              <div className="flex justify-around border-t border-gray-200 pt-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="flex flex-col items-center">
+                    <Skeleton className="h-5 w-5 mb-1" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-center mt-4 gap-1">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="w-1.5 h-1.5 rounded-full" />
+                ))}
+              </div>
+            </>
           ) : (
             <div className="relative">
               {/* Navigation arrows */}
@@ -2540,14 +2803,16 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                 <>
                   <button
                     onClick={handlePrevious}
-                    className="absolute -left-8 top-1/2 transform -translate-y-1/2 z-10 dark:bg-gray-700 dark:hover:bg-gray-800 hover:bg-gray-200 border-2 border-gray-400 rounded-full p-3 "
+                    disabled={allMatches.length < 2 || !currentMatch}
+                    className="absolute -left-8 top-1/2 transform -translate-y-1/2 z-10 dark:bg-gray-700 dark:hover:bg-gray-800 hover:bg-gray-200 border-2 border-gray-400 rounded-full p-3 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <ChevronLeft className="h-4 w-3 text-gray-500" />
                   </button>
 
                   <button
                     onClick={handleNext}
-                    className="absolute -right-8 top-1/2 transform -translate-y-1/2 z-10 dark:bg-gray-700 dark:hover:bg-gray-800 hover:bg-gray-200 border-2 border-gray-400 rounded-full p-3 "
+                    disabled={allMatches.length < 2 || !currentMatch}
+                    className="absolute -right-8 top-1/2 transform -translate-y-1/2 z-10 dark:bg-gray-700 dark:hover:bg-gray-800 hover:bg-gray-200 border-2 border-gray-400 rounded-full p-3 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <ChevronRight className="h-4 w-3 text-gray-500" />
                   </button>
@@ -2555,19 +2820,25 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
               )}
 
               {/* Single match display */}
-              <AnimatePresence mode="wait">
+              <AnimatePresence mode="wait" initial={false}>
                 {currentMatch && (
                   <motion.div
-                    key={`match-${currentMatch.fixture.id}-${currentMatch.fixture.status.short}`}
-                    initial={{ x: 100, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    exit={{ x: -100, opacity: 0 }}
+                    key={`match-${currentMatch.fixture.id}-${currentMatchIndex}`}
+                    custom={slideDirection}
+                    variants={{
+                      enter: (dir: number) => ({ x: dir >= 0 ? 40 : -40, opacity: 0.85 }),
+                      center: { x: 0, opacity: 1 },
+                      exit: (dir: number) => ({ x: dir >= 0 ? -40 : 40, opacity: 0.85 }),
+                    }}
+                    initial={false}
+                    animate="center"
+                    exit="exit"
                     transition={{
                       type: "tween",
-                      duration: 0.15,
-                      ease: "easeInOut",
+                      duration: reducedAnimations ? 0.04 : 0.10,
+                      ease: "linear",
                     }}
-                    className="cursor-pointer"
+                    className="cursor-pointer will-change-transform"
                     onClick={() => {
                       // Debug logging for league identification
                       console.log(
@@ -2608,11 +2879,12 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                             ?.toLowerCase()
                             .includes("cotif")
                             ? "/assets/matchdetaillogo/SGCUNl9j-zkh3mv3i.png"
-                            : currentMatch.league.logo
+                            : `/api/league-logo/${currentMatch.league.id}`
                         }
                         alt={currentMatch.league.name}
                         className="w-6 h-6"
-                        fallbackSrc="/assets/fallback.png"
+                        fallbackSrc="/assets/fallback-logo.svg"
+                        secondarySrc={currentMatch.league.logo || undefined}
                       />
                       <span
                         className="text-sm font-medium text-gray-700 dark:text-gray-300 text-center"
@@ -2645,13 +2917,14 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                         })()}
                       </span>
 
-                      {/* Round/Bracket Status Display using RoundBadge component */}
-                      <RoundBadge
-                        leagueId={currentMatch.league.id}
-                        currentRound={currentMatch.league?.round}
-                        matchStatus={currentMatch.fixture.status.short}
-                        className="ml-2"
-                      />
+                      {currentMatch.league?.round && (
+                        <div
+                          className="inline-flex items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 text-xs px-2 py-1 font-medium border border-green-500 text-green-600 dark:!border-white dark:text-white dark:bg-green-900/20 ml-2"
+                          title={`Round: ${currentMatch.league.round}`}
+                        >
+                          {currentMatch.league.round}
+                        </div>
+                      )}
                     </div>
 
                     {/* Match day indicator */}
@@ -2660,22 +2933,19 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                         {(() => {
                           const statusInfo = getStatusDisplay(currentMatch);
                           const matchStatus = currentMatch.fixture.status.short;
-                          const matchDate = new Date(currentMatch.fixture.date);
+                          const matchDate = parseISO(currentMatch.fixture.date || "");
                           const today = new Date();
                           const tomorrow = addDays(today, 1);
 
-                          const matchDateString = format(
-                            matchDate,
-                            "yyyy-MM-dd",
-                          );
-                          const todayString = format(today, "yyyy-MM-dd");
-                          const tomorrowString = format(tomorrow, "yyyy-MM-dd");
+                          const matchDateString = safeFormatDate(matchDate, "yyyy-MM-dd", "");
+                          const todayString = safeFormatDate(today, "yyyy-MM-dd", "");
+                          const tomorrowString = safeFormatDate(tomorrow, "yyyy-MM-dd", "");
 
                           // Live matches - show elapsed time and live score
                           if (statusInfo.isLive) {
                             const elapsed = currentMatch.fixture.status.elapsed;
-                            const homeScore = currentMatch.goals.home ?? 0;
-                            const awayScore = currentMatch.goals.away ?? 0;
+                            const homeScore = currentMatch.goals?.home ?? 0;
+                            const awayScore = currentMatch.goals?.away ?? 0;
 
                             return (
                               <div className="space-y-1">
@@ -2720,8 +2990,8 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                             matchStatus === "AET" ||
                             matchStatus === "PEN"
                           ) {
-                            const homeScore = currentMatch.goals.home ?? 0;
-                            const awayScore = currentMatch.goals.away ?? 0;
+                            const homeScore = currentMatch.goals?.home ?? 0;
+                            const awayScore = currentMatch.goals?.away ?? 0;
 
                             return (
                               <div className="space-y-0">
@@ -2736,11 +3006,11 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                                 </div>
                                 {/* Show penalty scores if match ended in penalties */}
                                 {matchStatus === "PEN" &&
-                                  currentMatch.score?.penalty && (
+                                  (currentMatch as any).score?.penalty && (
                                     <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                                       {t("penalties")}:{" "}
-                                      {currentMatch.score.penalty.home} -{" "}
-                                      {currentMatch.score.penalty.away}
+                                      {(currentMatch as any).score.penalty.home} -{" "}
+                                      {(currentMatch as any).score.penalty.away}
                                     </div>
                                   )}
                               </div>
@@ -2773,21 +3043,26 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                               return t("tomorrow") || "Tomorrow";
                             } else {
                               // Calculate days difference for upcoming matches using date-only comparison
-                              const matchDateOnly = new Date(
-                                matchDate.getFullYear(),
-                                matchDate.getMonth(),
-                                matchDate.getDate(),
-                              );
+                              const matchDateOnly = isValidDate(matchDate)
+                                ? new Date(
+                                    matchDate.getFullYear(),
+                                    matchDate.getMonth(),
+                                    matchDate.getDate(),
+                                  )
+                                : null;
                               const todayDateOnly = new Date(
                                 today.getFullYear(),
                                 today.getMonth(),
                                 today.getDate(),
                               );
-                              const daysDiff = Math.round(
-                                (matchDateOnly.getTime() -
-                                  todayDateOnly.getTime()) /
-                                  (1000 * 60 * 60 * 24),
-                              );
+                              const daysDiff =
+                                matchDateOnly
+                                  ? Math.round(
+                                      (matchDateOnly.getTime() -
+                                        todayDateOnly.getTime()) /
+                                        (1000 * 60 * 60 * 24),
+                                    )
+                                  : 0;
 
                               if (daysDiff > 0 && daysDiff <= 7) {
                                 // For matches within a week, show just the number of days with translation
@@ -2802,9 +3077,9 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                                 return `${daysDiff} ${dayText}`;
                               } else if (daysDiff > 7) {
                                 // For matches more than a week away, show translated date
-                                const dayName = format(matchDate, "EEEE");
-                                const monthName = format(matchDate, "MMMM");
-                                const dayNumber = format(matchDate, "do");
+                                const dayName = safeFormatDate(matchDate, "EEEE", "");
+                                const monthName = safeFormatDate(matchDate, "MMMM", "");
+                                const dayNumber = safeFormatDate(matchDate, "do", "");
 
                                 const translatedDayName = (() => {
                                   const dayKey = dayName.toLowerCase();
@@ -2823,9 +3098,9 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                                 return `${translatedDayName}, ${dayNumber} ${translatedMonthName}`;
                               } else {
                                 // For past matches that aren't ended (edge case)
-                                const dayName = format(matchDate, "EEEE");
-                                const monthName = format(matchDate, "MMM");
-                                const dayNumber = format(matchDate, "d");
+                                const dayName = safeFormatDate(matchDate, "EEEE", "");
+                                const monthName = safeFormatDate(matchDate, "MMM", "");
+                                const dayNumber = safeFormatDate(matchDate, "d", "");
 
                                 const translatedDayName = (() => {
                                   const dayKey = dayName.toLowerCase();
@@ -2865,24 +3140,23 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                     <div className="relative mt-2">
                       <div
                         className="flex relative h-[53px] rounded-md mb-8"
-                        onClick={() =>
-                          navigate(`/match/${currentMatch.fixture.id}`)
-                        }
+                        onClick={() => {
+                          const id = currentMatch?.fixture?.id;
+                          if (id) navigate(`/${currentLanguage}/match/${id}`);
+                        }}
                         style={{ cursor: "pointer" }}
                       >
                         <div className="w-full h-full flex justify-between relative">
                           {/* Home team colored bar and logo */}
 
                           <div
-                            className="h-full w-[calc(50%+20px)] ml-[25px] transition-all duration-500 ease-in-out opacity-100 relative "
+                            className="h-full w-[calc(50%+20px)] ml-[25px] transition-all duration-200 ease-in-out opacity-100 relative "
                             style={{
                               background: getEnhancedTeamColor(
                                 currentMatch?.teams?.home?.name || "Home Team",
                                 true,
                               ),
-                              transition: "all 0.3s ease-in-out",
-                              clipPath:
-                                "polygon(0 0, 100% 0, 100% 100%, 100% 100%, 100%)",
+                              transition: "all 0.2s ease-in-out",
                               right: "-15px",
                             }}
                           >
@@ -2897,7 +3171,8 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                                 }}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  navigate(`/match/${currentMatch.fixture.id}`);
+                                  const id = currentMatch?.fixture?.id;
+                                  if (id) navigate(`/${currentLanguage}/match/${id}`);
                                 }}
                               >
                                 <MyWorldTeamLogo
@@ -3005,8 +3280,8 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
                                 // Safely get venue with proper fallbacks - SHOW FOR ALL MATCH TYPES
                                 let displayVenue =
-                                  currentMatch.fixture?.venue?.name ||
-                                  currentMatch.venue?.name ||
+                                  (currentMatch as any).fixture?.venue?.name ||
+                                  (currentMatch as any).venue?.name ||
                                   null;
 
                                 // Check if venue is missing or has placeholder values
@@ -3026,7 +3301,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                                 const formattedVenue = displayVenue
                                   ? displayVenue
                                       .toLowerCase()
-                                      .replace(/\b\w/g, (l) => l.toUpperCase())
+                                      .replace(/\b\w/g, (l: string) => l.toUpperCase())
                                   : null;
 
                                 // Show date, time, and venue for ALL match types (upcoming, live, ended)
@@ -3050,13 +3325,13 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
                           {/* Away team colored bar and logo */}
                           <div
-                            className="h-full w-[calc(50%+16px)] mr-[45px] transition-all duration-500 ease-in-out opacity-100"
+                            className="h-full w-[calc(50%+16px)] mr-[45px] transition-all duration-200 ease-in-out opacity-100"
                             style={{
                               background: getEnhancedTeamColor(
                                 currentMatch?.teams?.away?.name || "Away Team",
                                 false,
                               ),
-                              transition: "all 0.3s ease-in-out",
+                              transition: "all 0.2s ease-in-out",
                               clipPath:
                                 "polygon(15px 0, 100% 0, 100% 100%, 0 100%)",
                               marginLeft: "-15px",
@@ -3090,7 +3365,8 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                             }}
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate(`/match/${currentMatch.fixture.id}`);
+                              const id = currentMatch?.fixture?.id;
+                              if (id) navigate(`/match/${id}`);
                             }}
                           >
                             <MyWorldTeamLogo
@@ -3107,7 +3383,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                                 currentMatch?.teams?.away?.name || "Away Team"
                               }
                               size="75px"
-                              className="w-full hull object-contain"
+                              className="w-full object-contain"
                               leagueContext={{
                                 name: currentMatch.league.name,
                                 country: currentMatch.league.country,
@@ -3124,7 +3400,8 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                         className="flex flex-col items-center cursor-pointer"
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate(`/match/${currentMatch.fixture.id}`);
+                          const id = currentMatch?.fixture?.id;
+                          if (id) navigate(`/${currentLanguage}/match/${id}`);
                         }}
                       >
                         <svg

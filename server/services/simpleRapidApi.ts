@@ -1,6 +1,6 @@
 import https from 'https';
 
-const API_KEY = process.env.RAPID_API_KEY || '18df86e6b3msha3430096f8da518p1ffd93jsnc21a6cf7f527';
+const API_KEY = process.env.RAPID_API_KEY || process.env.RAPIDAPI_KEY || '';
 
 interface SimpleApiResponse {
   success: boolean;
@@ -11,6 +11,11 @@ interface SimpleApiResponse {
 export class SimpleRapidApiService {
   private makeRequest(path: string): Promise<SimpleApiResponse> {
     return new Promise((resolve) => {
+      if (!API_KEY) {
+        console.error(`❌ [SimpleAPI] Missing RapidAPI key for request: ${path}`);
+        resolve({ success: false, error: 'RapidAPI key not configured' });
+        return;
+      }
       const options = {
         method: 'GET',
         hostname: 'api-football-v1.p.rapidapi.com',

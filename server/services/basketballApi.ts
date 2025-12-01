@@ -126,7 +126,7 @@ interface BasketballApiResponse {
 }
 
 // Initialize Basketball API client with direct API-Football.com headers
-const apiKey = process.env.API_FOOTBALL_BASKETBALL_KEY || "81bc62b91b1190622beda24ee23fbd1a";
+const apiKey = process.env.API_FOOTBALL_BASKETBALL_KEY || "";
 
 const basketballApiClient = axios.create({
   baseURL: "https://v1.basketball.api-sports.io",

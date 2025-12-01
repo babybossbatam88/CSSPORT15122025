@@ -89,16 +89,14 @@ if (typeof window !== 'undefined') {
 setupGlobalErrorHandlers();
 
 createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <Provider store={store}>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider attribute="class" defaultTheme="light">
-          <ErrorBoundary>
-            <PerformanceMonitor />
-            <App />
-          </ErrorBoundary>
-        </ThemeProvider>
-      </QueryClientProvider>
-    </Provider>
-  </React.StrictMode>
+  <Provider store={store}>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <ErrorBoundary>
+          <PerformanceMonitor />
+          <App />
+        </ErrorBoundary>
+      </ThemeProvider>
+    </QueryClientProvider>
+  </Provider>
 );

@@ -9,9 +9,9 @@ import soccersApi from "./services/soccersApi";
 import { supabaseService } from "./services/supabase";
 import {
   insertUserSchema,
-  insertUserPreferencesSchema,
-  insertCachedFixturesSchema,
-  insertCachedLeaguesSchema,
+  insertUserPreferenceSchema,
+  insertCachedFixtureSchema,
+  insertCachedLeagueSchema,
   insertNewsArticleSchema,
   CachedFixture,
   NewsArticle,
@@ -19,7 +19,7 @@ import {
 import { z } from "zod";
 import { format, addDays, subDays, isPast } from "date-fns";
 // Removing uefaU21Routes import as requested
-import cors from "cors";
+// cors unused
 import playerRoutes from './routes/playerRoutes';
 import playerDataRoutes from './routes/playerDataRoutes';
 import featuredMatchRoutes from "./routes/featuredMatchRoutes";
@@ -28,7 +28,7 @@ import { sofaScoreAPI } from './services/sofascoreApi';
 import highlightsRoutes from './routes/highlightsRoutes';
 import axios from "axios";
 import { simpleRapidApi } from "./services/simpleRapidApi";
-import athlete365Routes from './routes/athlete365Routes';
+// athlete365Routes not present
 import scores365StatsRoutes from './routes/365scoresStatsRoutes';
 import keyPlayersRoutes from './routes/365scoresKeyPlayersRoutes';
 import playersRoutes from './routes/playersRoutes';
@@ -39,9 +39,10 @@ import basketballRoutes from './routes/basketballRoutes';
 import basketballStandingsRoutes from './routes/basketballStandingsRoutes';
 import basketballGamesRoutes from './routes/basketballGamesRoutes';
 import playerVerificationRoutes from './routes/playerVerificationRoutes';
-import { RapidAPI } from './utils/rapidApi'; // corrected rapidApi import
+// using rapidApiService from services
 import translationRoutes from "./routes/translationRoutes";
 import verificationRoutes from "./routes/verificationRoutes";
+import crypto from "node:crypto";
 
 
 // Cache duration constants
@@ -61,9 +62,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use("/api/featured-match", featuredMatchRoutes);
   app.use("/api/youtube", youtubeRoutes);
   app.use("/api/highlights", highlightsRoutes);
-  apiRouter.use('/api', playerRoutes);
-  apiRouter.use('/api', playerDataRoutes);
-  apiRouter.use('/api', playerVerificationRoutes);
+  apiRouter.use(playerRoutes);
+  apiRouter.use(playerDataRoutes);
+  apiRouter.use(playerVerificationRoutes);
   app.use('/api/auth', verificationRoutes);
 
   // Health check endpoint
@@ -89,10 +90,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  apiRouter.get('/players/profiles', async (req: Request, res: Response) => {
+    try {
+      const apiSportsKey = process.env.API_SPORTS_KEY || process.env.APISPORTS_KEY || '';
+      const rapidKey = process.env.RAPID_API_KEY || '';
+
+      if (apiSportsKey) {
+        const url = 'https://v3.football.api-sports.io/players/profiles';
+        const qs = new URLSearchParams();
+        Object.entries(req.query).forEach(([k, v]) => {
+          if (v !== undefined && v !== null) qs.append(k, String(v));
+        });
+        const fullUrl = `${url}?${qs.toString()}`;
+
+        const response = await fetch(fullUrl, {
+          headers: {
+            'x-apisports-key': apiSportsKey,
+            'accept': 'application/json'
+          }
+        });
+
+        const text = await response.text();
+        res.status(response.status).set('Content-Type', 'application/json').send(text);
+        return;
+      }
+
+      if (rapidKey) {
+        const url = 'https://api-football-v1.p.rapidapi.com/v3/players';
+        const qs = new URLSearchParams();
+        Object.entries(req.query).forEach(([k, v]) => {
+          if (v !== undefined && v !== null) qs.append(k, String(v));
+        });
+        const fullUrl = `${url}?${qs.toString()}`;
+
+        const response = await fetch(fullUrl, {
+          headers: {
+            'X-RapidAPI-Key': rapidKey,
+            'X-RapidAPI-Host': 'api-football-v1.p.rapidapi.com',
+            'accept': 'application/json'
+          }
+        });
+        const text = await response.text();
+        res.status(response.status).set('Content-Type', 'application/json').send(text);
+        return;
+      }
+
+      res.status(501).json({ error: 'No API key configured for players profiles', hint: 'Set API_SPORTS_KEY or RAPID_API_KEY' });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch players profiles' });
+    }
+  });
+
   // User authentication and management routes
   apiRouter.post("/auth/register", async (req: Request, res: Response) => {
     try {
       const userData = insertUserSchema.parse(req.body);
+
+      userData.password = crypto.createHash("sha256").update(userData.password).digest("hex");
 
       // Check if user already exists
       const existingUser = await storage.getUserByEmail(userData.email);
@@ -150,8 +204,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`User found: ${user.username} (ID: ${user.id})`);
 
-      // Check password
-      if (user.password !== password) {
+      const hashed = crypto.createHash("sha256").update(password).digest("hex");
+      if (user.password !== password && user.password !== hashed) {
         console.log(`Invalid password for user: ${username}`);
         return res
           .status(401)
@@ -294,7 +348,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
 
         // Set a flag on each fixture to indicate it's from live endpoint
-        fixtures.forEach(fixture => {
+        fixtures.forEach((fixture: any) => {
           fixture.isLiveData = true;
           fixture.lastUpdated = Date.now();
         });
@@ -695,64 +749,6 @@ name: "Bundesliga",
     }
   });
 
-  // League logo endpoint
-  apiRouter.get("/league-logo/:id", async (req: Request, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-
-      if (isNaN(id) || !req.params.id || req.params.id.trim() === "") {
-        return res.status(400).json({ message: "Invalid league ID" });
-      }
-
-      // Check cache first
-
-      const cachedLeague = await storage.getCachedLeague(id.toString());
-
-      if (cachedLeague) {
-        // Check if cache is fresh (less than 4 hours old)
-        const now = new Date();
-        const cacheTime = new Date(cachedLeague.timestamp);
-        const cacheAge = now.getTime() - cacheTime.getTime();
-
-        if (cacheAge < 4 * 60 * 60 * 1000) {
-          // 4 hours (increased from 1 hour)
-          return res.json(cachedLeague.data);
-        }
-      }
-
-      // Fetch from API-Football
-      let league;
-      try {
-        league = await rapidApiService.getLeagueById(id);
-      } catch (error) {
-        console.error(`API-Football error for league ${id}:`, error);
-      }
-
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      // Cache the league
-      try {
-        if (cachedLeague) {
-          await storage.updateCachedLeague(id.toString(), league);
-        } else {
-          await storage.createCachedLeague({
-            leagueId: id.toString(),
-            data: league,
-          });
-        }
-      } catch (cacheError) {
-        console.error(`Error caching league ${id}:`, cacheError);
-        // Continue even if caching fails to avoid breaking the API response
-      }
-
-      res.json(league);
-    } catch (error) {
-      console.error(`Error fetching league with ID ${req.params.id}:`, error);
-      res.status(500).json({ message: "Failed to fetch league" });
-    }
-  });
 
   // Get fixtures by league ID
   apiRouter.get("/leagues/:id/fixtures", async (req: Request, res: Response) => {
@@ -2049,9 +2045,10 @@ app.get('/api/teams/popular', async (req, res) => {
         let sportsRadarData = null;
         let sportsRadarError = null;
         try {
-          const sportsRadarKey =
-            process.env.SPORTSRADAR_API_KEY ||
-            "GyxLqseloLhoo4ietUKotcYT89QjqHuYS6xDNAyY";
+        const sportsRadarKey = process.env.SPORTSRADAR_API_KEY || "";
+        if (!sportsRadarKey) {
+          sportsRadarError = "SportsRadar API key not configured";
+        }
 
           // Try to find the fixture in SportsRadar by searching live matches first
           const liveResponse = await fetch(
@@ -2803,7 +2800,7 @@ error) {
         );
 
         // Set a flag on each fixture to indicate it's from live endpoint
-        fixtures.forEach(fixture => {
+        fixtures.forEach((fixture: any) => {
           fixture.isLiveData = true;
           fixture.lastUpdated = Date.now();
         });
@@ -3201,11 +3198,7 @@ error) {
         }
     });
 
-  // Player photo endpoint
-  app.get('/api/players/:playerId/photo', playerRoutes);
-
-  // Player statistics endpoint
-  app.get('/api/players/:playerId/statistics', playerRoutes);
+  // Removed two nonfunctional app.get bindings for playerRoutes
 
   // SofaScore player heatmap routes
   app.get('/api/players/:playerId/heatmap', async (req, res) => {

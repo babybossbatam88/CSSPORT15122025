@@ -2,7 +2,8 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/lib/store';
-import MyHomeFeaturedMatchNew from '@/components/matches/MyHomeFeaturedMatchNew';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
+const MyHomeFeaturedMatchNew = lazyWithRetry(() => import('@/components/matches/MyHomeFeaturedMatchNew'));
 import PopularLeaguesList from '@/components/leagues/PopularLeaguesList';
 import PopularTeamsList from '@/components/teams/PopularTeamsList';
 import { useDeviceInfo } from '@/hooks/use-mobile';
@@ -15,10 +16,12 @@ const MyScoresRight: React.FC = () => {
     <>
       {/* New optimized featured match component for testing - Hidden on mobile */}
       {!isMobile && (
-        <MyHomeFeaturedMatchNew 
-          selectedDate={selectedDate} 
-          maxMatches={8}
-        />
+        <React.Suspense fallback={<div />}> 
+          <MyHomeFeaturedMatchNew 
+            selectedDate={selectedDate} 
+            maxMatches={8}
+          />
+        </React.Suspense>
       )}
 
       {/* Popular Leagues and Teams sections */}

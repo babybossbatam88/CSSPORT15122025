@@ -28,6 +28,8 @@ interface LazyImageProps {
     country?: string;
   };
   priority?: 'high' | 'medium' | 'low';
+  secondarySrc?: string;
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 // Define constants used in the updated handleImageError if they are not globally available
@@ -48,6 +50,8 @@ const LazyImage: React.FC<LazyImageProps> = ({
   teamName,
   leagueContext,
   priority = 'low',
+  secondarySrc,
+  fetchPriority = 'auto',
 }) => {
   // State for the image source, loading, error, and retry count
   const [currentSrc, setCurrentSrc] = useState<string>(src); // Renamed to match handler
@@ -55,6 +59,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
   const [imageError, setImageError] = useState<boolean>(false);
   const [loadAttempt, setLoadAttempt] = useState<number>(0); // Renamed from retryCount to match handler
   const [fallbackAttempted, setFallbackAttempted] = useState<boolean>(false);
+  const [secondaryAttempted, setSecondaryAttempted] = useState<boolean>(false);
 
   // State to manage the overall image status (useful for MyWorldTeamLogo)
   const [imageState, setImageState] = useState<'loading' | 'loaded' | 'error'>('loading');
@@ -76,15 +81,14 @@ const LazyImage: React.FC<LazyImageProps> = ({
   useEffect(() => {
     originalSrc.current = src; // Store the original src
 
-    // Clear cache-busting: Add timestamp to prevent deployment caching issues
-    const cacheBustedSrc = src.includes('?') ? `${src}&t=${Date.now()}` : `${src}?t=${Date.now()}`;
-
+    const cacheBustedSrc = src;
     setCurrentSrc(cacheBustedSrc);
     setImageLoaded(false);
     setImageError(false);
     setLoadAttempt(0); // Reset attempt count
     setFallbackAttempted(false);
     setImageState('loading');
+    setSecondaryAttempted(false);
 
     // Check for specific teams/leagues that should use local assets immediately
     const shouldUseLocalAsset = () => {
@@ -135,6 +139,29 @@ const LazyImage: React.FC<LazyImageProps> = ({
     }
   }, [src, alt, darkMode]); // Add darkMode to trigger re-evaluation when theme changes
 
+  useEffect(() => {
+    if (!shouldPreload) return;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = currentSrc;
+    document.head.appendChild(link);
+    const img = new Image();
+    img.src = currentSrc;
+    if (secondarySrc) {
+      const link2 = document.createElement('link');
+      link2.rel = 'preload';
+      link2.as = 'image';
+      link2.href = secondarySrc;
+      document.head.appendChild(link2);
+      const img2 = new Image();
+      img2.src = secondarySrc;
+    }
+    return () => {
+      document.head.removeChild(link);
+    };
+  }, [currentSrc, secondarySrc, shouldPreload]);
+
   // Simplified error handler for faster fallback
   const handleError = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
     const target = e.target as HTMLImageElement;
@@ -169,6 +196,13 @@ const LazyImage: React.FC<LazyImageProps> = ({
       return;
     }
 
+    if (secondarySrc && !secondaryAttempted) {
+      console.log(`🔄 [LazyImage] Trying secondary source: ${secondarySrc}`);
+      setSecondaryAttempted(true);
+      setCurrentSrc(secondarySrc);
+      return;
+    }
+
     // Use provided fallback or default
     if (fallbackSrc && !fallbackAttempted) {
       console.log(`🔄 [LazyImage] DEPLOYMENT RETRY - Trying fallback: ${fallbackSrc}`);
@@ -184,7 +218,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
       setCurrentSrc('/assets/matchdetaillogo/fallback.png');
       setImageState('error');
     }
-  }, [teamId, teamName, loadAttempt, onError, fallbackSrc, fallbackAttempted, alt]);
+  }, [teamId, teamName, loadAttempt, onError, fallbackSrc, fallbackAttempted, alt, secondarySrc, secondaryAttempted]);
 
 
   // Handler for successful image load
@@ -367,6 +401,26 @@ const LazyImage: React.FC<LazyImageProps> = ({
       }}
       loading={shouldPreload ? 'eager' : 'lazy'}
       decoding="async"
+      fetchpriority={fetchPriority}
+      srcSet={(() => {
+        const match = currentSrc.match(/\/api\/team-logo\/square\/(\d+)/);
+        if (match) {
+          const id = match[1];
+          const base = `/api/team-logo/square/${id}`;
+          const variants = [32, 48, 64, 70, 96];
+          return variants.map((s) => `${base}?size=${s} ${s}w`).join(', ');
+        }
+        return undefined as any;
+      })()}
+      sizes={(() => {
+        const match = currentSrc.match(/\/api\/team-logo\/square\/(\d+)/);
+        if (match) {
+          return '(max-width: 640px) 32px, (max-width: 768px) 48px, 64px';
+        }
+        return undefined as any;
+      })()}
+      width={Number((style?.width as any)?.toString().replace(/[^0-9]/g, '')) || undefined}
+      height={Number((style?.height as any)?.toString().replace(/[^0-9]/g, '')) || undefined}
       onLoad={handleLoad}
       onError={handleError}
     />

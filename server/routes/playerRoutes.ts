@@ -1,4 +1,5 @@
 import express from 'express';
+import https from 'https';
 
 const router = express.Router();
 
@@ -13,6 +14,28 @@ router.get('/player-photo-by-name', async (req, res) => {
   console.log(`🔍 [PlayerPhotoByName] Searching photo for: "${name}"`);
 
   try {
+    // Known ID mappings shortcut → redirect directly to official CDN
+    const mappings = getKnownPlayerMappings();
+    const normalized = String(name).trim().toLowerCase();
+    if (mappings[normalized]) {
+      const idBasedUrl = `https://media.api-sports.io/football/players/${mappings[normalized]}.png`;
+      try {
+        const buf = await new Promise<Buffer>((resolve, reject) => {
+          const req = https.get(idBasedUrl, { headers: { 'User-Agent': 'CS-Sport-App/1.0', 'Accept': 'image/*' } }, (resp) => {
+            if (resp.statusCode !== 200) {
+              reject(new Error(`HTTP ${resp.statusCode}`));
+              return;
+            }
+            const chunks: Buffer[] = [];
+            resp.on('data', (c) => chunks.push(c));
+            resp.on('end', () => resolve(Buffer.concat(chunks)));
+          });
+          req.on('error', reject);
+        });
+        res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800', 'Access-Control-Allow-Origin': '*' });
+        return res.send(buf);
+      } catch {}
+    }
     // Enhanced name variations for better matching
     const nameVariations = generateNameVariations(name);
     console.log(`🔄 [PlayerPhotoByName] Generated ${nameVariations.length} name variations for "${name}"`);
@@ -51,7 +74,19 @@ router.get('/player-photo-by-name', async (req, res) => {
                 !bestPlayer.player.photo.includes('placeholder') &&
                 !bestPlayer.player.photo.includes('ui-avatars.com')) {
               console.log(`✅ [PlayerPhotoByName] Found RapidAPI photo for "${name}" (variation: "${variation}"): ${bestPlayer.player.photo}`);
-              return res.redirect(bestPlayer.player.photo);
+              try {
+                const buf = await new Promise<Buffer>((resolve, reject) => {
+                  const req = https.get(bestPlayer.player.photo, { headers: { 'User-Agent': 'CS-Sport-App/1.0', 'Accept': 'image/*' } }, (resp) => {
+                    if (resp.statusCode !== 200) { reject(new Error(`HTTP ${resp.statusCode}`)); return; }
+                    const chunks: Buffer[] = [];
+                    resp.on('data', (c) => chunks.push(c));
+                    resp.on('end', () => resolve(Buffer.concat(chunks)));
+                  });
+                  req.on('error', reject);
+                });
+                res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=604800', 'Access-Control-Allow-Origin': '*' });
+                return res.send(buf);
+              } catch {}
             }
 
             // If photo exists but is default, try with player ID using API-Sports
@@ -59,16 +94,19 @@ router.get('/player-photo-by-name', async (req, res) => {
               const idBasedUrl = `https://media.api-sports.io/football/players/${bestPlayer.player.id}.png`;
               console.log(`🔄 [PlayerPhotoByName] Trying API-Sports ID-based URL for "${name}": ${idBasedUrl}`);
 
-              // Quick validation
               try {
-                const testResponse = await fetch(idBasedUrl, { method: 'HEAD', timeout: 3000 });
-                if (testResponse.ok && testResponse.headers.get('content-type')?.startsWith('image/')) {
-                  console.log(`✅ [PlayerPhotoByName] API-Sports photo works for "${name}"`);
-                  return res.redirect(idBasedUrl);
-                }
-              } catch (error) {
-                console.log(`❌ [PlayerPhotoByName] API-Sports photo failed for "${name}"`);
-              }
+                const buf = await new Promise<Buffer>((resolve, reject) => {
+                  const req = https.get(idBasedUrl, { headers: { 'User-Agent': 'CS-Sport-App/1.0', 'Accept': 'image/*' } }, (resp) => {
+                    if (resp.statusCode !== 200) { reject(new Error(`HTTP ${resp.statusCode}`)); return; }
+                    const chunks: Buffer[] = [];
+                    resp.on('data', (c) => chunks.push(c));
+                    resp.on('end', () => resolve(Buffer.concat(chunks)));
+                  });
+                  req.on('error', reject);
+                });
+                res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800', 'Access-Control-Allow-Origin': '*' });
+                return res.send(buf);
+              } catch {}
             }
           }
         }
@@ -109,7 +147,19 @@ router.get('/player-photo-by-name', async (req, res) => {
           const response = await fetch(pattern, { method: 'HEAD', timeout: 3000 });
           if (response.ok && response.headers.get('content-type')?.startsWith('image/')) {
             console.log(`✅ [PlayerPhotoByName] Found pattern-based photo for "${name}": ${pattern}`);
-            return res.redirect(pattern);
+            try {
+              const imgResp = await fetch(pattern, { timeout: 5000 });
+              if (imgResp.ok) {
+                const contentType = imgResp.headers.get('content-type') || 'image/jpeg';
+                const buf = Buffer.from(await imgResp.arrayBuffer());
+                res.set({
+                  'Content-Type': contentType,
+                  'Cache-Control': 'public, max-age=604800',
+                  'Access-Control-Allow-Origin': '*'
+                });
+                return res.send(buf);
+              }
+            } catch {}
           }
         } catch (error) {
           // Continue to next pattern
@@ -120,14 +170,32 @@ router.get('/player-photo-by-name', async (req, res) => {
       // Focus on more reliable sources like API-Sports and Transfermarkt
     }
 
-    // No fallback avatar generation - let frontend handle fallback
-    console.log(`🚫 [PlayerPhotoByName] No real photo found for "${name}", returning 404`);
-    return res.status(404).json({ error: 'No real player photo found', message: `No authentic photo available for player: ${name}` });
+    // Final fallback: serve local fallback image to avoid image decode errors in clients
+    console.log(`🚫 [PlayerPhotoByName] No real photo found for "${name}", serving fallback image`);
+    try {
+      const imgResp = await fetch(`${req.protocol}://${req.get('host')}/assets/matchdetaillogo/fallback_player.png`);
+      if (imgResp.ok) {
+        const contentType = imgResp.headers.get('content-type') || 'image/png';
+        const buf = Buffer.from(await imgResp.arrayBuffer());
+        res.set({
+          'Content-Type': contentType,
+          'Cache-Control': 'public, max-age=86400',
+          'Access-Control-Allow-Origin': '*'
+        });
+        return res.send(buf);
+      }
+    } catch {}
+    return res.status(200).end();
 
   } catch (error) {
     console.error(`❌ [PlayerPhotoByName] Error searching for "${name}":`, error);
     return res.status(500).json({ error: 'Failed to search for player photo', message: error instanceof Error ? error.message : 'Unknown error' });
   }
+});
+
+// Lightweight HEAD handler to reduce client validation errors
+router.head('/player-photo-by-name', async (_req, res) => {
+  res.status(200).end();
 });
 
 // Helper function to generate name variations

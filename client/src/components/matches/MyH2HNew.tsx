@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import MyWorldTeamLogo from "@/components/common/MyWorldTeamLogo";
 import MyKeyPlayer from "./MyKeyPlayer";
+import { useTranslation, useLanguage } from "@/contexts/LanguageContext";
 
 interface MyH2HNewProps {
   homeTeamId?: number;
@@ -44,9 +45,24 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
   awayTeamId,
   match,
 }) => {
+  const { t, currentLanguage } = useTranslation();
+  const { translateTeamName, translateLeagueName } = useLanguage();
+  const localeMap: Record<string, string> = {
+    'en': 'en-GB',
+    'en-us': 'en-US',
+    'es': 'es-ES',
+    'zh-hk': 'zh-HK',
+    'zh': 'zh-CN',
+    'zh-tw': 'zh-TW',
+    'de': 'de-DE',
+    'it': 'it-IT',
+    'pt': 'pt-PT'
+  };
+  const dateLocale = localeMap[currentLanguage] || 'en-GB';
   const [h2hData, setH2hData] = useState<H2HMatch[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<{homeWins: number; awayWins: number; draws: number; totalMatches: number; finishedMatches: number} | null>(null);
 
   const actualHomeTeamId = homeTeamId || match?.teams?.home?.id;
   const actualAwayTeamId = awayTeamId || match?.teams?.away?.id;
@@ -170,6 +186,18 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
         }
 
         setH2hData(fixtures);
+
+        // Fetch aggregated summary in parallel
+        try {
+          const summaryResp = await fetch(`/api/fixtures/headtohead/summary?h2h=${h2hParam}&last=50`);
+          if (summaryResp.ok) {
+            const sdata = await summaryResp.json();
+            setSummary(sdata);
+            console.log('📊 [H2H] Summary:', sdata);
+          }
+        } catch (e) {
+          console.log('⚠️ [H2H] Summary fetch failed:', e);
+        }
       } catch (err) {
         console.error("❌ [H2H] Error:", err);
         const errorMessage = `Failed to load head-to-head data: ${err.message}`;
@@ -192,12 +220,12 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
     return (
       <Card className="mystats-container">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Head to Head</CardTitle>
+          <CardTitle className="text-sm font-medium">{t('head_to_head')}</CardTitle>
         </CardHeader>
         <CardContent className="p-4">
           <div className="text-center text-gray-500">
             <div className="text-2xl mb-2">⏳</div>
-            <p className="text-sm">Loading head-to-head data...</p>
+            <p className="text-sm">{t('loading_match_statistics')}</p>
           </div>
         </CardContent>
       </Card>
@@ -208,7 +236,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
     return (
       <Card className="mystats-container">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Head to Head</CardTitle>
+          <CardTitle className="text-sm font-medium">{t('head_to_head')}</CardTitle>
         </CardHeader>
         <CardContent className="p-4">
           <div className="text-center text-gray-500">
@@ -220,7 +248,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                 : error}
             </p>
             <div className="mt-2 text-xs text-gray-400">
-              Teams: {actualHomeTeamId} vs {actualAwayTeamId}
+              {t('h2h_team_ids').replace('{{home}}', String(actualHomeTeamId)).replace('{{away}}', String(actualAwayTeamId))}
             </div>
           </div>
         </CardContent>
@@ -233,7 +261,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
     return (
       <Card className="mobile-card mystats-container">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Head to Head</CardTitle>
+          <CardTitle className="text-sm font-medium">{t('head_to_head')}</CardTitle>
         </CardHeader>
         <CardContent className="mobile-p-2 md:p-4">
           {/* Mobile-optimized No Data Layout - Horizontal */}
@@ -242,10 +270,10 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
             <div className="flex flex-col items-center flex-1 touch-target">
               <div className="w-18 h-18 md:w-18 md:h-18 flex items-center justify-center mb-1 md:mb-2">
                 <MyWorldTeamLogo
-                  teamName={match?.teams?.home?.name || "Home Team"}
+                  teamName={match?.teams?.home?.name ? translateTeamName(match.teams.home.name) : t('home_team')}
                   teamLogo={match?.teams?.home?.logo}
                   teamId={match?.teams?.home?.id}
-                  alt={match?.teams?.home?.name || "Home Team"}
+                  alt={match?.teams?.home?.name ? translateTeamName(match.teams.home.name) : t('home_team')}
                   size="82px"
                   className="w-12 h-12 md:w-8 md:h-8"
                 />
@@ -255,7 +283,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                 title={match?.teams?.home?.name}
               >
                 <span className="text-center">
-                  {match?.teams?.home?.name || "Home Team"}
+                  {match?.teams?.home?.name ? translateTeamName(match.teams.home.name) : t('home_team')}
                 </span>
               </div>
             </div>
@@ -282,10 +310,10 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
             <div className="flex flex-col items-center flex-1 touch-target">
               <div className="w-18 h-18 md:w-18 md:h-18 flex items-center justify-center mb-1 md:mb-2">
                 <MyWorldTeamLogo
-                  teamName={match?.teams?.away?.name || "Away Team"}
+                  teamName={match?.teams?.away?.name ? translateTeamName(match.teams.away.name) : t('away_team')}
                   teamLogo={match?.teams?.away?.logo}
                   teamId={match?.teams?.away?.id}
-                  alt={match?.teams?.away?.name || "Away Team"}
+                  alt={match?.teams?.away?.name ? translateTeamName(match.teams.away.name) : t('away_team')}
                   size="82px"
                   className="w-8 h-8 md:w-12 md:h-12"
                 />
@@ -295,7 +323,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                 title={match?.teams?.away?.name}
               >
                 <span className="text-center">
-                  {match?.teams?.away?.name || "Away Team"}
+                  {match?.teams?.away?.name ? translateTeamName(match.teams.away.name) : t('away_team')}
                 </span>
               </div>
             </div>
@@ -303,7 +331,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
 
           <div className="text-center text-gray-500">
             <div className="text-2xl mb-2"></div>
-            <p className="text-sm font-medium">No Previous Meetings</p>
+            <p className="text-sm font-medium">{t('h2h_no_previous_meetings')}</p>
 
             {match?.teams?.home?.name && match?.teams?.away?.name ? (
               <div className="mt-2 space-y-2">
@@ -324,12 +352,12 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
               </div>
             ) : (
               <p className="text-xs text-gray-400 mt-1">
-                These teams haven't played against each other
+                {t('h2h_no_previous_meetings')}
               </p>
             )}
 
             <div className="mt-3 text-xs text-gray-400 opacity-75">
-              Team IDs: {actualHomeTeamId} vs {actualAwayTeamId}
+              {t('h2h_team_ids').replace('{{home}}', String(actualHomeTeamId)).replace('{{away}}', String(actualAwayTeamId))}
             </div>
           </div>
         </CardContent>
@@ -351,7 +379,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
   // Check if we have any finished matches for statistics
   const hasFinishedMatches = finishedMatches.length > 0;
 
-  const homeWins = finishedMatches.filter(
+  const homeWins = summary?.homeWins ?? finishedMatches.filter(
     (match) =>
       (match.teams.home.id === actualHomeTeamId &&
         match.goals.home > match.goals.away) ||
@@ -359,7 +387,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
         match.goals.away > match.goals.home),
   ).length;
 
-  const awayWins = finishedMatches.filter(
+  const awayWins = summary?.awayWins ?? finishedMatches.filter(
     (match) =>
       (match.teams.home.id === actualAwayTeamId &&
         match.goals.home > match.goals.away) ||
@@ -367,7 +395,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
         match.goals.away > match.goals.home),
   ).length;
 
-  const draws = finishedMatches.filter(
+  const draws = summary?.draws ?? finishedMatches.filter(
     (match) =>
       match.goals.home === match.goals.away &&
       match.goals.home !== null &&
@@ -378,7 +406,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
     <>
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Head to Head</CardTitle>
+          <CardTitle className="text-sm font-medium">{t('head_to_head')}</CardTitle>
         </CardHeader>
         <CardContent className="p-4">
           {/* Mobile-optimized H2H Header */}
@@ -390,41 +418,41 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                 <div className="flex flex-col items-center touch-target">
                   <div className="w-10 h-10 md:w-12 md:h-12 mb-1 md:mb-2 bg-white  flex items-center justify-center shadow-sm">
                     <MyWorldTeamLogo
-                      teamName={match?.teams?.home?.name || "Home Team"}
+                      teamName={match?.teams?.home?.name ? translateTeamName(match.teams.home.name) : t('home_team')}
                       teamLogo={match?.teams?.home?.logo}
                       teamId={actualHomeTeamId}
-                      alt={match?.teams?.home?.name || "Home Team"}
+                      alt={match?.teams?.home?.name ? translateTeamName(match.teams.home.name) : t('home_team')}
                       size="24px"
                       className="w-6 h-6 md:w-8 md:h-8 "
                     />
                   </div>
                   <div className="mobile-text-xs text-gray-600 text-center max-w-20 md:max-w-24 truncate w-full flex justify-center">
                     <span className="text-center">
-                      {match?.teams?.home?.name || "Home Team"}
+                      {match?.teams?.home?.name ? translateTeamName(match.teams.home.name) : t('home_team')}
                     </span>
                   </div>
                 </div>
 
                 {/* VS indicator on mobile */}
                 <div className="flex md:hidden text-gray-400 mobile-text-xs font-medium">
-                  VS
+                  {t('vs')}
                 </div>
 
                 {/* Away Team Section */}
                 <div className="flex flex-col items-center touch-target">
                   <div className="w-10 h-10 md:w-12 md:h-12 mb-1 md:mb-2 bg-white  flex items-center justify-center shadow-sm">
                     <MyWorldTeamLogo
-                      teamName={match?.teams?.away?.name || "Away Team"}
+                      teamName={match?.teams?.away?.name ? translateTeamName(match.teams.away.name) : t('away_team')}
                       teamLogo={match?.teams?.away?.logo}
                       teamId={actualAwayTeamId}
-                      alt={match?.teams?.away?.name || "Away Team"}
+                      alt={match?.teams?.away?.name ? translateTeamName(match.teams.away.name) : t('away_team')}
                       size="24px"
                       className="w-6 h-6 md:w-8 md:h-8 "
                     />
                   </div>
                   <div className="mobile-text-xs text-gray-600 text-center max-w-20 md:max-w-24 truncate w-full flex justify-center">
                     <span className="text-center">
-                      {match?.teams?.away?.name || "Away Team"}
+                      {match?.teams?.away?.name ? translateTeamName(match.teams.away.name) : t('away_team')}
                     </span>
                   </div>
                 </div>
@@ -436,19 +464,19 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                   <div className="mobile-text-base md:text-lg font-bold text-blue-600">
                     {homeWins}
                   </div>
-                  <div className="mobile-text-xs text-gray-500">Wins</div>
+                  <div className="mobile-text-xs text-gray-500">{t('h2h_wins')}</div>
                 </div>
                 <div className="w-px h-6 md:h-8 bg-gray-300"></div>
                 <div className="text-center touch-target">
                   <div className="mobile-text-base md:text-lg font-bold text-gray-600">{draws}</div>
-                  <div className="mobile-text-xs text-gray-500">Draws</div>
+                  <div className="mobile-text-xs text-gray-500">{t('h2h_draws')}</div>
                 </div>
                 <div className="w-px h-6 md:h-8 bg-gray-300"></div>
                 <div className="text-center touch-target">
                   <div className="mobile-text-base md:text-lg font-bold text-red-600">
                     {awayWins}
                   </div>
-                  <div className="mobile-text-xs text-gray-500">Wins</div>
+                  <div className="mobile-text-xs text-gray-500">{t('h2h_wins')}</div>
                 </div>
               </div>
             </div>
@@ -456,10 +484,10 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
 
           {!hasFinishedMatches && h2hData.length > 0 && (
             <div className="text-center text-gray-500 mb-4">
-              <div className="text-sm">No completed matches found</div>
-              <div className="text-xs">Showing upcoming/scheduled fixtures</div>
+              <div className="text-sm">{t('h2h_no_completed_found')}</div>
+              <div className="text-xs">{t('h2h_showing_upcoming_fixtures')}</div>
               <div className="text-xs text-blue-600 mt-1">
-                These teams will meet soon - check back after their matches!
+                {t('h2h_teams_meet_soon')}
               </div>
             </div>
           )}
@@ -467,7 +495,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
           {/* Historical Meetings - Mobile optimized */}
           <div className="mobile-space-y-2 md:space-y-3">
             <h4 className="mobile-text-sm font-medium text-gray-800 mobile-p-2 md:mb-3">
-              Previous Meetings
+              {t('previous_meetings')}
             </h4>
 
             {/* Mobile-optimized Historical List */}
@@ -501,7 +529,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-2 space-y-1 md:space-y-0">
                       <div className="mobile-text-xs text-gray-500">
                         {new Date(match.fixture.date).toLocaleDateString(
-                          "en-GB",
+                          dateLocale,
                           {
                             day: "2-digit",
                             month: "2-digit",
@@ -510,7 +538,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                         )}
                       </div>
                       <div className="mobile-text-xs text-gray-600 font-medium truncate max-w-40 md:max-w-none">
-                        {match.league?.name || "Unknown Competition"}
+                        {match.league?.name ? translateLeagueName(match.league.name) : t('unknown_competition')}
                       </div>
                     </div>
 
@@ -519,7 +547,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                       {/* Home Team */}
                       <div className="flex items-center flex-1 min-w-0">
                         <span className="mobile-text-xs md:text-sm text-gray-800 font-medium truncate">
-                          {homeTeamInMatch.name}
+                          {translateTeamName(homeTeamInMatch.name)}
                         </span>
                       </div>
 
@@ -528,7 +556,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                         {isScheduled ? (
                           <div className="mobile-text-xs md:text-sm font-medium text-gray-700">
                             {new Date(match.fixture.date).toLocaleTimeString(
-                              "en-US",
+                              dateLocale,
                               {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -546,7 +574,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                       {/* Away Team */}
                       <div className="flex items-center justify-end flex-1 min-w-0">
                         <span className="mobile-text-xs md:text-sm text-gray-800 font-medium truncate">
-                          {awayTeamInMatch.name}
+                          {translateTeamName(awayTeamInMatch.name)}
                         </span>
                       </div>
                     </div>
@@ -559,7 +587,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
             {h2hData.length > 5 && (
               <div className="text-center mt-3 md:mt-4 mobile-p-3 bg-gray-50 ">
                 <button className="mobile-text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center justify-center space-x-2 mx-auto transition-colors touch-target min-h-11">
-                  <span>See All {h2hData.length} Matches</span>
+                  <span>{t('h2h_see_all_matches_count').replace('{{count}}', String(h2hData.length))}</span>
                   <svg
                     className="w-4 h-4"
                     fill="none"
@@ -575,7 +603,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                   </svg>
                 </button>
                 <div className="mobile-text-xs text-gray-500 mt-1">
-                  Showing recent {recentMatches.length} meetings
+                  {t('h2h_showing_recent_meetings').replace('{{count}}', String(recentMatches.length))}
                 </div>
               </div>
             )}
@@ -584,7 +612,7 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
             {hasFinishedMatches && (
               <div className="mt-3 md:mt-4 mobile-p-3 md:p-4 bg-gray-50 ">
                 <h5 className="mobile-text-sm font-medium text-gray-800 mb-2">
-                  All-Time Record
+                  {t('all_time_record')}
                 </h5>
                 <div className="grid grid-cols-3 gap-2 md:gap-4 text-center">
                   <div className="touch-target">
@@ -592,26 +620,26 @@ const MyH2HNew: React.FC<MyH2HNewProps> = ({
                       {homeWins}
                     </div>
                     <div className="mobile-text-xs text-gray-600 truncate">
-                      {match?.teams?.home?.name || "Home"} Wins
+                      {(match?.teams?.home?.name ? translateTeamName(match.teams.home.name) : t('home_team')) + ' ' + t('h2h_wins')}
                     </div>
                   </div>
                   <div className="touch-target">
                     <div className="mobile-text-base md:text-lg font-bold text-gray-600">
                       {draws}
                     </div>
-                    <div className="mobile-text-xs text-gray-600">Draws</div>
+                    <div className="mobile-text-xs text-gray-600">{t('h2h_draws')}</div>
                   </div>
                   <div className="touch-target">
                     <div className="mobile-text-base md:text-lg font-bold text-red-600">
                       {awayWins}
                     </div>
                     <div className="mobile-text-xs text-gray-600 truncate">
-                      {match?.teams?.away?.name || "Away"} Wins
+                      {(match?.teams?.away?.name ? translateTeamName(match.teams.away.name) : t('away_team')) + ' ' + t('h2h_wins')}
                     </div>
                   </div>
                 </div>
                 <div className="text-center mt-2 mobile-text-xs text-gray-500">
-                  Total matches: {finishedMatches.length}
+                  {t('total_matches')}: {finishedMatches.length}
                 </div>
               </div>
             )}
@@ -737,17 +765,25 @@ const TopTrendsCard: React.FC<{ homeTeamId?: number; awayTeamId?: number }> = ({
     ];
   };
 
-  const trends = calculateTrends();
+  const { t } = useTranslation();
+  const trends = calculateTrends().map((trend) => ({
+    ...trend,
+    label:
+      trend.label === 'Goals per game' ? t('goals_per_game') :
+      trend.label === 'Clean sheets' ? t('clean_sheets') :
+      trend.label === 'Both teams score' ? t('both_teams_score') :
+      trend.label === 'Wins' ? t('h2h_wins') : trend.label,
+  }));
 
   if (loading) {
     return (
       <Card className="mt-4 mystats-container">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Top Trends</CardTitle>
+          <CardTitle className="text-sm font-medium">{t('top_trends')}</CardTitle>
         </CardHeader>
         <CardContent className="p-4">
           <div className="text-center text-gray-500">
-            <div className="text-sm">Loading team statistics...</div>
+            <div className="text-sm">{t('loading_team_statistics')}</div>
           </div>
         </CardContent>
       </Card>
@@ -758,11 +794,11 @@ const TopTrendsCard: React.FC<{ homeTeamId?: number; awayTeamId?: number }> = ({
     return (
       <Card className="mt-4 mystats-container">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Top Trends</CardTitle>
+          <CardTitle className="text-sm font-medium">{t('top_trends')}</CardTitle>
         </CardHeader>
         <CardContent className="p-4">
           <div className="text-center text-gray-500">
-            <div className="text-sm">No team statistics available</div>
+            <div className="text-sm">{t('no_team_statistics_available')}</div>
           </div>
         </CardContent>
       </Card>
@@ -772,7 +808,7 @@ const TopTrendsCard: React.FC<{ homeTeamId?: number; awayTeamId?: number }> = ({
   return (
     <Card className="mt-3 md:mt-4 mobile-card mystats-container">
       <CardHeader>
-        <CardTitle className="mobile-text-sm font-medium">Top Trends</CardTitle>
+        <CardTitle className="mobile-text-sm font-medium">{t('top_trends')}</CardTitle>
       </CardHeader>
       <CardContent className="mobile-p-3 md:p-4">
         <div className="mobile-space-y-2 md:space-y-3">
@@ -783,7 +819,7 @@ const TopTrendsCard: React.FC<{ homeTeamId?: number; awayTeamId?: number }> = ({
                 <span className="mobile-text-xs font-medium text-blue-600 min-w-8 text-center">
                   {trend.home}
                 </span>
-                <span className="mobile-text-xs text-gray-400">vs</span>
+                <span className="mobile-text-xs text-gray-400">{t('vs')}</span>
                 <span className="mobile-text-xs font-medium text-red-600 min-w-8 text-center">
                   {trend.away}
                 </span>

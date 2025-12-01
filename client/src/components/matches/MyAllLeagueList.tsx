@@ -17,8 +17,7 @@ import MyGroupNationalFlag from "../common/MyGroupNationalFlag";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/lib/store";
 import { userActions } from "@/lib/store";
-import { useCachedQuery } from "@/lib/cachingHelper";
-import { performanceMonitor } from "@/lib/performanceMonitor";
+import { useCentralData } from "@/providers/CentralDataProvider";
 import {
   useLanguage,
   useTranslation,
@@ -27,30 +26,7 @@ import {
 import { smartLeagueCountryTranslation } from "@/lib/smartLeagueCountryTranslation";
 import { LEAGUES_BY_COUNTRY, getLeaguesForCountry, mergeStaticWithDynamicLeagues, LeagueInfo } from "@/lib/constants/leaguesByCountry";
 
-// Mock useSharedFixtureCache for demonstration purposes if it's not provided elsewhere
-// In a real scenario, this would be imported from your caching utility.
-const useSharedFixtureCache = (selectedDate: string) => {
-  const cache: { [key: string]: { data: any[], timestamp: number } } = {};
-
-  const getCachedFixtures = () => {
-    const entry = cache[selectedDate];
-    if (entry && (Date.now() - entry.timestamp < 30 * 60 * 1000)) { // Cache for 30 minutes
-      return entry.data;
-    }
-    return null;
-  };
-
-  const setCachedFixtures = (data: any[], source: string) => {
-    console.log(`💾 [SharedCache] Storing ${data.length} fixtures for ${selectedDate} from ${source}`);
-    cache[selectedDate] = { data, timestamp: Date.now() };
-  };
-
-  const hasCache = (date: string) => {
-    return !!cache[date] && (Date.now() - cache[date].timestamp < 30 * 60 * 1000);
-  };
-
-  return { getCachedFixtures, setCachedFixtures, hasCache };
-};
+ 
 
 
 interface MyAllLeagueListProps {
@@ -74,57 +50,8 @@ const MyAllLeagueList: React.FC<MyAllLeagueListProps> = ({ selectedDate }) => {
   const { currentLanguage, setLanguage } = useLanguage();
   const { t } = useTranslation();
 
-  // Use shared cache hook
-  const { getCachedFixtures, setCachedFixtures, hasCache } = useSharedFixtureCache(selectedDate);
-
-  const {
-    data: fixturesData = [], // Default to empty array if no data
-    isLoading: isFixturesLoading,
-    error: fixturesError,
-    refetch, // refetch might not be directly used here but it's part of useCachedQuery
-  } = useCachedQuery(
-    ["all-fixtures-by-date", selectedDate],
-    async () => {
-      if (!selectedDate) return [];
-
-      console.log(`🔄 [MyAllLeagueList] Fetching data for ${selectedDate}`);
-
-      const response = await apiRequest(
-        "GET",
-        `/api/fixtures/date/${selectedDate}?all=true`,
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      const fixtures = Array.isArray(data) ? data : [];
-
-      // Store in shared cache
-      setCachedFixtures(fixtures, 'MyAllLeagueList');
-
-      return fixtures;
-    },
-    {
-      staleTime: 30 * 60 * 1000, // 30 minutes
-      gcTime: 60 * 60 * 1000, // 1 hour
-      enabled: !!selectedDate,
-      refetchOnWindowFocus: false,
-      refetchOnMount: false,
-      refetchOnReconnect: false,
-      // Use shared cache for immediate serving
-      initialData: () => {
-        const cached = getCachedFixtures();
-        if (cached) {
-          console.log(`✅ [MyAllLeagueList] Using shared cache for ${selectedDate} (${cached.length} fixtures)`);
-          return cached;
-        }
-        console.log(`🔍 [MyAllLeagueList] No shared cache for ${selectedDate}, will fetch`);
-        return [];
-      },
-    },
-  );
+  const { fixtures: providerFixtures = [], isLoading: isFixturesLoading, error: fixturesError } = useCentralData();
+  const fixturesData = providerFixtures;
 
   // Update local state when fixtures data changes (optimized)
   useEffect(() => {

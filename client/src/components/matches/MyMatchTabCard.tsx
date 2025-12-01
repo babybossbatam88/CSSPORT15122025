@@ -7,6 +7,7 @@ import MyShotmap from './MyShotmap';
 import MyKeyPlayer from './MyKeyPlayer';
 import MyStats from './MyStats';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useTranslation } from '@/contexts/LanguageContext';
 import MyStatsTabCard from './MyStatsTabCard';
 import MyH2HNew from './MyH2HNew';
 import '@/styles/MyStats.css';
@@ -17,6 +18,7 @@ interface MyMatchTabCardProps {
 }
 
 const MyMatchTabCard = ({ match, onTabChange }: MyMatchTabCardProps) => {
+  const { t } = useTranslation();
   if (!match) return null;
 
   return (
@@ -131,7 +133,7 @@ const MyMatchTabCard = ({ match, onTabChange }: MyMatchTabCardProps) => {
       {/* Match Statistics */}
       <Card className="mystats-container">
         <CardHeader>
-          <CardTitle className="text-xs">Stats</CardTitle>
+          <CardTitle className="text-xs">{t('stats')}</CardTitle>
         </CardHeader>
         <CardContent className="p-4">
           <MyStatsCard match={match} />
@@ -143,7 +145,7 @@ const MyMatchTabCard = ({ match, onTabChange }: MyMatchTabCardProps) => {
             onClick={() => onTabChange && onTabChange("stats")}
             className="w-full py-1 text-gray-700 hover:bg-gray-200 transition-colors duration-200 font-medium text-xs border-t"
           >
-            See All Stats
+            {t('see_all_stats')}
           </button>
         </div>
       </Card>
@@ -168,6 +170,7 @@ const MyMatchTabCard = ({ match, onTabChange }: MyMatchTabCardProps) => {
 
 // Stats component for MyMatchTabCard (without full tab card wrapper)
 const MyStatsCard = ({ match }: { match: any }) => {
+  const { t } = useTranslation();
   const [homeStats, setHomeStats] = useState<any>(null);
   const [awayStats, setAwayStats] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -218,9 +221,9 @@ const MyStatsCard = ({ match }: { match: any }) => {
   if (isUpcoming) {
     return (
       <div className="text-center text-gray-600">
-        <h3 className="text-lg font-medium mb-2">Statistics Coming Soon</h3>
+        <h3 className="text-lg font-medium mb-2">{t('statistics_coming_soon')}</h3>
         <p className="text-sm text-gray-500">
-          Match statistics will be available once the game starts
+          {t('statistics_available_on_start')}
         </p>
       </div>
     );
@@ -229,7 +232,7 @@ const MyStatsCard = ({ match }: { match: any }) => {
   if (loading) {
     return (
       <div className="text-center text-gray-500">
-        <p>Loading match statistics...</p>
+        <p>{t('loading_match_statistics')}</p>
       </div>
     );
   }
@@ -238,7 +241,7 @@ const MyStatsCard = ({ match }: { match: any }) => {
     return (
       <div className="text-center text-gray-500">
         <div className="text-2xl mb-2">❌</div>
-        <p>{error || 'No statistics available for this match'}</p>
+        <p>{error || t('no_statistics_available')}</p>
       </div>
     );
   }

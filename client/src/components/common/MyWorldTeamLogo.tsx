@@ -73,6 +73,17 @@ const MyWorldTeamLogo: React.FC<MyWorldTeamLogoProps> = ({
 
     const leagueName = leagueContext?.name?.toLowerCase() || "";
 
+    const domesticClubCompetitions = [
+      'ligue 1', 'ligue1', 'premier league', 'epl', 'la liga', 'laliga',
+      'serie a', 'bundesliga', 'eredivisie', 'primeira liga', 'liga nos',
+      'super lig', 'mls', 'major league soccer', 'j1 league', 'k league',
+      'a-league', 'championship', 'ligue 2', 'segunda division', '2. bundesliga', 'serie b'
+    ];
+    if (leagueName && domesticClubCompetitions.some(l => leagueName.includes(l))) {
+      console.log(`🏟️ [MyWorldTeamLogo] Domestic club competition detected: ${leagueContext?.name} - forcing club logo for ${teamName}`);
+      return false;
+    }
+
     // PRIORITY CHECK: Explicitly exclude FIFA Club World Cup and other club competitions
     const isClubCompetition = leagueName.includes('fifa club world cup') ||
                              leagueName.includes('club world cup') ||
@@ -354,7 +365,7 @@ const MyWorldTeamLogo: React.FC<MyWorldTeamLogoProps> = ({
   }
 
   // For club teams, render club logo directly without using MyCircularFlag
-  console.log(`🏟️ [MyWorldTeamLogo] ✅ CONFIRMED: Rendering direct club logo for: ${teamName}`);
+  console.log(`🏟️ [MyWorldTeamLogo] ✅ CONFIRMED: Rendering LazyImage club logo for: ${teamName}`);
   return (
     <div
       className={`team-logo-container ${className}`}
@@ -365,30 +376,18 @@ const MyWorldTeamLogo: React.FC<MyWorldTeamLogoProps> = ({
         boxShadow: "none",
       }}
     >
-      <img
+      <LazyImage
         src={logoUrlForClub}
         alt={alt || teamName}
         title={teamName}
         className="team-logo"
         style={imageStyle}
-        onError={(e) => {
-          const target = e.target as HTMLImageElement;
-          console.warn(`⚠️ [MyWorldTeamLogo] Club logo error for ${teamName}:`, target.src);
-
-          // Try different fallback options for club teams
-          if (teamId && !target.src.includes(`/api/team-logo/square/${teamId}`)) {
-            const fallbackUrl = `/api/team-logo/square/${teamId}?size=32`;
-            console.log(`🔄 [MyWorldTeamLogo] Trying fallback: ${fallbackUrl}`);
-            target.src = fallbackUrl;
-            return;
-          }
-
-          // Final fallback
-          if (!target.src.includes("/assets/fallback-logo.svg")) {
-            console.log(`🚫 [MyWorldTeamLogo] Using final fallback for ${teamName}`);
-            target.src = "/assets/fallback-logo.svg";
-          }
-        }}
+        loading="eager"
+        priority="high"
+        fallbackSrc="/assets/fallback-logo.svg"
+        teamId={teamId}
+        teamName={teamName}
+        leagueContext={leagueContext}
       />
     </div>
   );

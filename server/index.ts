@@ -135,10 +135,15 @@ app.use((req, res, next) => {
   next();
 });
 
-(async () => {
-  const server = await registerRoutes(app);
+  (async () => {
+    const server = await registerRoutes(app);
+    // API routes that must precede Vite catch-all
+    app.use('/api', logoRoutes);
+    app.use('/api', playerVerificationRoutes);
+    app.use('/api', headtoheadRoutes);
+    app.use('/api/verification', verificationRoutes);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
@@ -149,11 +154,11 @@ app.use((req, res, next) => {
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
-  if (app.get("env") === "development") {
-    await setupVite(app, server);
-  } else {
-    serveStatic(app);
-  }
+    if (app.get("env") === "development") {
+      await setupVite(app, server);
+    } else {
+      serveStatic(app);
+    }
 
   // Serve static files from client/public
 app.use(express.static(path.join(import.meta.dirname, "../client/public")));
@@ -168,11 +173,7 @@ app.use('/attached_assets', express.static(path.join(import.meta.dirname, "../at
   }
 }));
 
-  // API routes
-  app.use('/api', logoRoutes);
-  app.use('/api', playerVerificationRoutes);
-  app.use('/api', headtoheadRoutes);
-  app.use('/api/verification', verificationRoutes);
+  // API routes moved above to avoid Vite catch-all interception
 
   // ALWAYS serve the app on port 5000
   // this serves both the API and the client.

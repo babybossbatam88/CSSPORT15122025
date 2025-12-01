@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronDown, ChevronUp, Calendar, Star } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { useCentralData } from "@/providers/CentralDataProvider";
 import { useCachedQuery, CacheManager } from "@/lib/cachingHelper";
 import { sharedFixtureCache, useSharedFixtureCache } from "@/lib/sharedFixtureCache";
 import { format, parseISO, isValid, differenceInHours } from "date-fns";
@@ -343,7 +344,7 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
   ]; // Significantly expanded to include major leagues from all continents
 
   // Smart cached data fetching using useCachedQuery like MyNewLeague2
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getCurrentClientDateString();
   const isToday = selectedDate === today;
 
   // Ultra-aggressive caching for immediate loading - optimized
@@ -380,79 +381,63 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
   const INITIAL_COUNTRIES_LOAD = 10; // Show more initially for better UX
 
   // Enhanced caching strategy with immediate cache serving
-  const {
-    data: fixtures = [],
-    isLoading,
-    error: queryError,
-    refetch,
-    isFetching,
-    isPreviousData,
-  } = useCachedQuery(
-    ["all-fixtures-by-date", selectedDate],
-    async () => {
-      if (!selectedDate) return [];
-
-      console.log(`🔄 [TodaysMatchesByCountryNew] Fetching fresh data for ${selectedDate}`);
-      
-      const response = await apiRequest(
-        "GET",
-        `/api/fixtures/date/${selectedDate}?all=true`,
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      const fixtures = Array.isArray(data) ? data : [];
-      
-      console.log(`✅ [TodaysMatchesByCountryNew] Fetched ${fixtures.length} fixtures for ${selectedDate}`);
-      
-      // Store in shared cache for other components to use
-      sharedFixtureCache.setFixtures(selectedDate, fixtures, 'TodaysMatchesByCountryNew');
-      
-      return fixtures;
-    },
-    {
-      staleTime: 30 * 60 * 1000, // 30 minutes - balanced for freshness
-      gcTime: 120 * 60 * 1000, // 2 hours - keep in memory longer
-      refetchInterval: false,
-      enabled: !!selectedDate,
-      retry: 1,
-      networkMode: 'online',
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-      keepPreviousData: true,
-      // Use shared cache for initial data
-      initialData: () => {
-        return sharedFixtureCache.getFixtures(selectedDate) || [];
-      },
-    },
-  );
+  const { fixtures: providerFixtures, isLoading: providerLoading, error: providerError, refetchDate } = useCentralData();
+  const fixtures = providerFixtures || [];
+  const [extraFixtures, setExtraFixtures] = useState<any[]>([]);
+  const isLoading = !!providerLoading;
+  const isFetching = false;
+  const isPreviousData = false;
+  const refetch = () => refetchDate();
 
   // Error handling with user-friendly messages
-  const error = queryError
-    ? queryError instanceof Error
-      ? queryError.message.includes("Failed to fetch") ||
-        queryError.message.includes("NetworkError")
-        ? "Network connection issue. Please check your internet connection and try again."
-        : queryError.message.includes("timeout")
-          ? "Request timeout. The server took too long to respond."
-          : queryError.message.includes("404")
-            ? "No fixtures found for this date. Please select another date."
-            : queryError.message.includes("429")
-              ? "Too many requests. Please try again later."
-              : queryError.message.includes("500")
-                ? "Server error. Please try again later."
-                : queryError.message
-      : "Unknown error occurred"
-    : null;
+  const error = providerError || null;
 
   // Minimal cache adjustment for performance
   useEffect(() => {
     // Removed logging for better performance
   }, [fixtures?.length, selectedDate]);
+
+  // Ensure Friendlies leagues are present by augmenting from batch endpoint when missing
+  useEffect(() => {
+    const ensureFriendlies = async () => {
+      try {
+        if (!selectedDate) return;
+        const haveFriendlies = fixtures.some((f: any) => f?.league?.id === 10);
+        const haveClubFriendlies = fixtures.some((f: any) => f?.league?.id === 667);
+        if (haveFriendlies && haveClubFriendlies) {
+          setExtraFixtures([]);
+          return;
+        }
+
+        const missingIds: number[] = [];
+        if (!haveFriendlies) missingIds.push(10);
+        if (!haveClubFriendlies) missingIds.push(667);
+        if (missingIds.length === 0) return;
+
+        const resp = await apiRequest("POST", "/api/leagues/batch/fixtures", {
+          leagueIds: missingIds,
+          date: selectedDate,
+        });
+
+        const extras = Array.isArray(resp) ? resp : (resp?.fixtures || []);
+        setExtraFixtures(extras || []);
+      } catch {
+        setExtraFixtures([]);
+      }
+    };
+    ensureFriendlies();
+  }, [selectedDate, fixtures]);
+
+  const combinedFixtures = useMemo(() => {
+    const map = new Map<number, any>();
+    fixtures.forEach((f: any) => {
+      if (f?.fixture?.id) map.set(f.fixture.id, f);
+    });
+    extraFixtures.forEach((f: any) => {
+      if (f?.fixture?.id) map.set(f.fixture.id, f);
+    });
+    return Array.from(map.values());
+  }, [fixtures, extraFixtures]);
 
   // Progressive rendering state - process countries incrementally
   const [processedCountryData, setProcessedCountryData] = useState<Record<string, any>>({});
@@ -477,12 +462,25 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
     const processDataImmediately = () => {
       const popularLeagueSet = new Set(POPULAR_LEAGUES);
 
-      console.log(`🗓️ [TodaysMatchesByCountryNew] Processing ${fixtures.length} fixtures for ${selectedDate}`);
+      console.log(`🗓️ [TodaysMatchesByCountryNew] Processing ${combinedFixtures.length} fixtures for ${selectedDate}`);
 
-      // Pre-filter fixtures - server already filtered by date, just validate
-      const relevantFixtures = fixtures.filter(fixture => {
-        return fixture?.fixture?.id && fixture.teams && fixture.league?.country;
+      const relevantFixtures = combinedFixtures.filter(fixture => {
+        if (!(fixture?.fixture?.id && fixture.teams && fixture.league)) return false;
+        return isFixtureOnClientDate(fixture.fixture.date, selectedDate);
       });
+
+      const resolveCountryForFixture = (fixture: any): string => {
+        const lc = fixture?.league?.country;
+        if (lc && typeof lc === "string" && lc.trim() !== "") return lc;
+        const name = fixture?.league?.name?.toLowerCase() || "";
+        if (name.includes("uefa") || name.includes("europe")) return "Europe";
+        if (name.includes("fifa") || name.includes("world")) return "World";
+        if (name.includes("conmebol") || name.includes("libertadores") || name.includes("sudamericana") || name.includes("copa america")) return "South America";
+        if (name.includes("concacaf") || name.includes("north america")) return "North America";
+        if (name.includes("afc") || name.includes("asia")) return "Asia";
+        if (name.includes("caf") || name.includes("africa")) return "Africa";
+        return "Unknown";
+      };
 
       console.log(`✅ [TodaysMatchesByCountryNew] Validated ${relevantFixtures.length} fixtures`);
 
@@ -491,12 +489,12 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
       const countryPriority: Record<string, boolean> = {};
 
       relevantFixtures.forEach(fixture => {
-        const country = fixture.league.country;
+        const country = resolveCountryForFixture(fixture);
         const isPopular = popularLeagueSet.has(fixture.league.id);
 
         if (!fixturesByCountry[country]) {
           fixturesByCountry[country] = [];
-          countryPriority[country] = false;
+          countryPriority[country] = country === "World" || country === "Europe" ? true : false;
         }
 
         fixturesByCountry[country].push(fixture);
@@ -506,9 +504,9 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
       // Sort countries by priority
       const countryNames = Object.keys(fixturesByCountry);
       const sortedCountries = [
-        ...countryNames.filter(c => c === "World"),
-        ...countryNames.filter(c => c !== "World" && countryPriority[c]).sort(),
-        ...countryNames.filter(c => c !== "World" && !countryPriority[c]).sort()
+        ...countryNames.filter(c => c === "World" || c === "Europe"),
+        ...countryNames.filter(c => c !== "World" && c !== "Europe" && countryPriority[c]).sort(),
+        ...countryNames.filter(c => c !== "World" && c !== "Europe" && !countryPriority[c]).sort()
       ];
 
       setAllProcessedCountries(sortedCountries);
@@ -551,7 +549,7 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
     };
 
     processDataImmediately();
-  }, [fixtures, selectedDate]);
+  }, [combinedFixtures, selectedDate]);
 
   // Country list based on processed countries (maintains order from progressive processing)
   const countryList = useMemo(() => {
@@ -576,7 +574,7 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
   }, [Object.keys(processedCountryData).join(','), processedCountries.size]);
 
   // Use fixtures directly - they're already filtered by the API
-  const validFixtures = fixtures || [];
+  const validFixtures = combinedFixtures || [];
 
   // Now validate after all hooks are called
   if (!selectedDate) {

@@ -522,11 +522,16 @@ const PopularLeaguesList = () => {
                   className="flex items-center py-2 px-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                 >
                   <LazyImage
-                    src={league.logo || `/api/league-logo/${league.id}`}
+                    src={`/api/league-logo/${league.id}`}
                     alt={league.name}
                     title={league.name}
-                    className="w-5 h-5 object-contain"
-                    loading="lazy"
+                    className="w-6 h-6 md:w-7 md:h-7 object-contain rounded-full flex-shrink-0"
+                    style={{ backgroundColor: 'transparent' }}
+                    loading="eager"
+                    priority="high"
+                    fetchPriority="high"
+                    fallbackSrc="/assets/matchdetaillogo/fallback.png"
+                    secondarySrc={league.logo}
                     onError={() => {
                       console.log(
                         `🚨 League logo failed for: ${league.name} (ID: ${league.id})`,

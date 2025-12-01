@@ -97,17 +97,13 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
   };
 
   const handleLanguageChange = (languageCode: string) => {
-    const currentPath = getPathWithoutLanguage();
-    const newPath = `/${languageCode}${currentPath === '/' ? '' : currentPath}`;
-
-    // Update the language context first
     setLanguage(languageCode);
-
-    // Navigate to new URL with updated language
-    window.location.href = newPath;
-
+    try {
+      localStorage.setItem('app_language', languageCode);
+    } catch {}
+    window.dispatchEvent(new CustomEvent('app-language-changed', { detail: { language: languageCode } }));
     toast({
-      title: "Language Changed", 
+      title: "Language Changed",
       description: `Language switched to ${getLanguageDisplayName(languageCode)}`,
     });
   };

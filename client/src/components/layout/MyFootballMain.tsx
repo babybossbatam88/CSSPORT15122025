@@ -4,7 +4,6 @@ import { RootState } from "@/lib/store";
 import { useLocation } from "wouter";
 import TodayMatchPageCard from "@/components/matches/TodayMatchPageCard";
 import TodaysMatchesByCountryNew from "@/components/matches/TodaysMatchesByCountryNew";
-import MyHomeFeaturedMatchNew from "@/components/matches/MyHomeFeaturedMatchNew";
 import HomeTopScorersList from "@/components/leagues/HomeTopScorersList";
 import LeagueStandingsFilter from "@/components/leagues/LeagueStandingsFilter";
 import PopularLeaguesList from "@/components/leagues/PopularLeaguesList";

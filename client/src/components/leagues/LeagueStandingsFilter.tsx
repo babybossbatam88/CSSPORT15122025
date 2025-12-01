@@ -1111,30 +1111,30 @@ const LeagueStandingsFilter = () => {
                 <Table>
                   <TableHeader>
                     <TableRow className=" py-1 border-b border-gray-100">
-                      <TableHead className="text-left text-xs font-regular text-gray-400  px-1 w-[40px]">Pos</TableHead>
-                      <TableHead className="text-left text-xs font-regular text-gray-400 py-1 px-3 min-w-[180px]">Club</TableHead>
-                      <TableHead className="text-center text-xs font-regular text-gray-400  px-2 w-[40px]">
+                      <TableHead className="text-left text-xs font-regular text-gray-400 dark:text-gray-300 px-1 w-[40px]">Pos</TableHead>
+                      <TableHead className="text-left text-xs font-regular text-gray-400 dark:text-gray-300 py-1 px-3 min-w-[180px]">Club</TableHead>
+                      <TableHead className="text-center text-xs font-regular text-gray-400 dark:text-gray-300 px-2 w-[40px]">
                         P
                       </TableHead>
-                      <TableHead className="text-center text-xs font-regular text-gray-400  px-2 w-[60px]">
+                      <TableHead className="text-center text-xs font-regular text-gray-400 dark:text-gray-300 px-2 w-[60px]">
                         F:A
                       </TableHead>
-                      <TableHead className="text-center text-xs font-regular text-gray-400 px-2 w-[50px]">
+                      <TableHead className="text-center text-xs font-regular text-gray-400 dark:text-gray-300 px-2 w-[50px]">
                         +/-
                       </TableHead>
-                      <TableHead className="text-center text-xs font-regular text-gray-900  px-2 w-[50px]">
+                      <TableHead className="text-center text-xs font-regular text-gray-900 dark:text-white px-2 w-[50px]">
                         PTS
                       </TableHead>
-                      <TableHead className="text-left text-xs font-semi-bold text-gray-400 py-3 px-2 w-[40px]">
+                      <TableHead className="text-left text-xs font-semi-bold text-gray-400 dark:text-gray-300 py-3 px-2 w-[40px]">
                         W
                       </TableHead>
-                      <TableHead className="text-left text-xs font-regular text-gray-400  px-2 w-[40px]">
+                      <TableHead className="text-left text-xs font-regular text-gray-400 dark:text-gray-300 px-2 w-[40px]">
                         D
                       </TableHead>
-                      <TableHead className="text-left text-xs font-regular text-gray-400  px-2 w-[40px]">
+                      <TableHead className="text-left text-xs font-regular text-gray-400 dark:text-gray-300 px-2 w-[40px]">
                         L
                       </TableHead>
-                      <TableHead className="text-center text-xs font-semi-bold text-gray-600 px-1 w-[140px]">
+                      <TableHead className="text-center text-xs font-semi-bold text-gray-600 dark:text-gray-300 px-1 w-[140px]">
                         Form
                       </TableHead>
                     </TableRow>
@@ -1209,7 +1209,7 @@ const LeagueStandingsFilter = () => {
                                   />
                                 )}
                                 <span
-                                  className={`text-sm font-medium text-gray-900 ${standing.rank <= 3 ? "" : "ml-3"}`}
+                                  className={`text-sm font-medium text-gray-900 dark:text-white ${standing.rank <= 3 ? "" : "ml-3"}`}
                                 >
                                   {standing.rank}
                                 </span>
@@ -1234,7 +1234,7 @@ const LeagueStandingsFilter = () => {
                                   />
                                 </div>
                                 <div className="flex flex-col min-w-0 flex-1">
-                                  <span className="text-xs font-medium text-gray-900 truncate hover:underline cursor-pointer">
+                                  <span className="text-xs font-medium text-gray-900 dark:text-white truncate hover:underline cursor-pointer">
                                     {getTranslatedTeamName(standing.team.name)}
                                   </span>
                                   {standing.rank <= 3 && (
@@ -1289,10 +1289,10 @@ const LeagueStandingsFilter = () => {
                                 </div>
                               </div>
                             </TableCell>
-                            <TableCell className="text-center py-2 px-1 text-xs text-gray-600">
+                            <TableCell className="text-center py-2 px-1 text-xs text-gray-600 dark:text-gray-300">
                               {stats.played}
                             </TableCell>
-                            <TableCell className="text-center py-2 px-1 text-xs text-gray-600">
+                            <TableCell className="text-center py-2 px-1 text-xs text-gray-600 dark:text-gray-300">
                               <span className="font-medium">
                                 {stats.goals.for}
                               </span>
@@ -1303,26 +1303,26 @@ const LeagueStandingsFilter = () => {
                               <span
                                 className={`font-regular ${
                                   standing.goalsDiff > 0
-                                    ? "text-gray-500"
+                                    ? "text-gray-500 dark:text-gray-300"
                                     : standing.goalsDiff < 0
                                       ? "text-red-600"
-                                      : "text-gray-700"
+                                      : "text-gray-700 dark:text-gray-300"
                                 }`}
                               >
                                 {standing.goalsDiff > 0 ? "" : ""}
                                 {standing.goalsDiff}
                               </span>
                             </TableCell>
-                            <TableCell className="text-center py-2 px-1 text-xs font-semi-bold text-gray-900">
+                            <TableCell className="text-center py-2 px-1 text-xs font-semi-bold text-gray-900 dark:text-white">
                               {standing.points}
                             </TableCell>
-                            <TableCell className="text-left py-2 px-1 text-xs text-gray-600">
+                            <TableCell className="text-left py-2 px-1 text-xs text-gray-600 dark:text-gray-300">
                               {stats.win}
                             </TableCell>
-                            <TableCell className="text-left py-2 px-1 text-xs text-gray-600">
+                            <TableCell className="text-left py-2 px-1 text-xs text-gray-600 dark:text-gray-300">
                               {stats.draw}
                             </TableCell>
-                            <TableCell className="text-left py-2 px-1 text-xs text-gray-600">
+                            <TableCell className="text-left py-2 px-1 text-xs text-gray-600 dark:text-gray-300">
                               {stats.lose}
                             </TableCell>
                             <TableCell className="text-left py-2 px-1 ">
@@ -1335,11 +1335,11 @@ const LeagueStandingsFilter = () => {
                                       key={i}
                                       className={`w-6 h-6 rounded-sm flex items-center justify-center text-xs font-semi-bold ${
                                         result === "W"
-                                          ? "border border-gray-500 text-green-800"
+                                          ? "border border-gray-500 dark:border-gray-500 text-green-800 dark:text-green-300"
                                           : result === "D"
-                                            ? "border border-gray-500 text-yellow-600"
+                                            ? "border border-gray-500 dark:border-gray-500 text-yellow-600 dark:text-yellow-300"
                                             : result === "L"
-                                              ? "border border-gray-500 text-red-600"
+                                              ? "border border-gray-500 dark:border-gray-500 text-red-600 dark:text-red-400"
                                               : "bg-gray-400"
                                       }`}
                                     >

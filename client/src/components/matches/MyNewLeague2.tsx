@@ -21,6 +21,7 @@ import BrandedLoading from "../common/BrandedLoading";
 import { formatMatchTimeWithTimezone } from "@/lib/timezoneApiService";
 import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import "../../styles/MyLogoPositioning.css";
+import { DEFAULT_POPULAR_TEAMS } from "@/lib/matchFilters";
 import "../../styles/flasheffect.css";
 import { smartTeamTranslation } from "@/lib/smartTeamTranslation";
 import { teamNameExtractor } from "@/lib/teamNameExtractor";
@@ -29,6 +30,8 @@ import { generateCompleteTeamMapping } from "@/lib/generateCompleteTeamMapping";
 import { smartLeagueTranslation } from "@/lib/leagueNameMapping";
 import { smartCountryTranslation } from "@/lib/countryNameMapping";
 import { apiRequest } from "@/lib/apiService"; // Assuming apiRequest is available
+import { useAppDispatch } from "@/lib/store";
+import { fixturesActions } from "@/lib/store";
 
 // Intersection Observer Hook for lazy loading
 const useIntersectionObserver = (
@@ -61,7 +64,7 @@ const useIntersectionObserver = (
     observer.observe(element);
 
     return () => {
-      observer.unobserve(element);
+      observer.disconnect();
     };
   }, [ref, hasIntersected, options.threshold, options.rootMargin]);
 
@@ -578,19 +581,19 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
       id: 135,
       name: "World Cup - Qualification South America",
       country: "World",
-      logo: "https://media.api.sports.io/football/leagues/135.png",
-      flag: "https://media.api.sports.io/flags/world.svg", // Example flag
+      logo: `/api/league-logo/135`,
+      flag: `/assets/fallback-logo.svg`,
     },
     teams: {
       home: {
         id: 2382,
         name: "Portugal U21",
-        logo: "https://media.api.sports.io/football/teams/2382.png",
+        logo: `/api/team-logo/square/2382?size=64`,
       },
       away: {
         id: 768,
         name: "France U21",
-        logo: "https://media.api.sports.io/football/teams/768.png",
+        logo: `/api/team-logo/square/768?size=64`,
       },
     },
     goals: {
@@ -633,12 +636,24 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
   const [selectedMatchId, setSelectedMatchId] = useState<number | null>(null);
   const [hoveredMatchId, setHoveredMatchId] = useState<number | null>(null);
 
-  // League IDs - 45 unique leagues (League 667 removed - was causing 5,265 fixture overload)
-  // NO duplicates, NO chunking - single array for consistent 45-league batch fetches
+  useEffect(() => {
+    const onClose = () => {
+      setSelectedMatchId(null);
+      setHoveredMatchId(null);
+      if (onMatchCardClick) {
+        try { onMatchCardClick(null); } catch {}
+      }
+    };
+    window.addEventListener('rightContent:closeDetails', onClose);
+    return () => window.removeEventListener('rightContent:closeDetails', onClose);
+  }, [onMatchCardClick]);
+
+  // League IDs - include Friendlies (10) and Friendlies Clubs (667)
+  // NO duplicates, NO chunking - single array for consistent batch fetches
   const leagueIds = [
     32, 38, 39, 29, 15, 78, 140, 135, 79, 61, 2, 4, 10, 11, 848, 886, 1022, 772,
     307, 71, 3, 5, 531, 22, 72, 73, 75, 76, 233, 301, 908, 1169, 23, 253,
-    850, 893, 921, 130, 128, 493, 239, 265, 237, 235, 743,
+    850, 893, 921, 130, 128, 493, 239, 265, 237, 235, 743, 667,
   ];
 
   // Helper function to add delay between requests
@@ -773,7 +788,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
         }
 
         const cacheAge = Date.now() - timestamp;
-        const today = new Date().toISOString().slice(0, 10);
+        const today = format(new Date(), "yyyy-MM-dd");
         const isToday = date === today;
 
         // For ended matches older than 4h: 7 days cache (much longer for optimization)
@@ -943,7 +958,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
 
   // Smart cache configuration based on live match detection
   const [dynamicCacheConfig, setDynamicCacheConfig] = useState(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = format(new Date(), "yyyy-MM-dd");
     const isToday = selectedDate === today;
 
     return isToday
@@ -1060,10 +1075,11 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
   }, [checkStorageQuota]);
 
   // Optimized parallel fetching with priority leagues
-  const priorityLeagues = [39, 140, 78, 135, 2, 3]; // Top 6 priority leagues
+  const priorityLeagues = [39, 3, 140, 78, 135, 2, 233]; // Include Egypt Premier League (233)
   const regularLeagues = leagueIds.filter(id => !priorityLeagues.includes(id));
 
   // Fetch fixtures for all leagues using optimized batch endpoint
+  const dispatch = useAppDispatch();
   const {
     data: allFixtures,
     isLoading,
@@ -1094,7 +1110,14 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
         }
 
         const data = await response.json();
-        const fixtures = data.fixtures || [];
+        const rawFixtures = data.fixtures || [];
+        const fixtures = rawFixtures.filter((f: any) => {
+          const name = (f?.league?.name || '').toLowerCase();
+          const country = (f?.league?.country || '').toLowerCase();
+          const isCup = name.includes('cup');
+          const isExcludedCountryCup = isCup && (country === 'russia' || country === 'chile');
+          return !isExcludedCountryCup;
+        });
 
         console.log(`✅ [MyNewLeague2] Batch fetch complete:`, {
           totalLeagues: leagueIds.length,
@@ -1131,11 +1154,61 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
       Math.min(1000 * 2 ** attemptIndex, 30000),
   });
 
+  const isTodaySelected = selectedDate === format(new Date(), "yyyy-MM-dd");
+  const {
+    data: liveSelective,
+  } = useQuery({
+    queryKey: ["myNewLeague2", "liveSelective"],
+    queryFn: async () => {
+      const res = await fetch("/api/fixtures/live/selective");
+      return res.ok ? res.json() : [];
+    },
+    enabled: isTodaySelected,
+    refetchInterval: 30000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: true,
+    staleTime: 15000,
+  });
+
+  useEffect(() => {
+    const data = liveSelective as any[] | undefined;
+    if (!data || data.length === 0) return;
+    setScoreOverrides((prev) => {
+      const m = new Map(prev);
+      data.forEach((d) => {
+        const id = d?.fixture?.id;
+        const home = d?.goals?.home;
+        const away = d?.goals?.away;
+        const short = d?.fixture?.status?.short;
+        const elapsed = d?.fixture?.status?.elapsed;
+        if (typeof id === "number") {
+          if (typeof home === "number" && typeof away === "number") {
+            m.set(id, { home, away });
+          }
+          setStatusOverrides((prevStatus) => {
+            const s = new Map(prevStatus);
+            s.set(id, { short, elapsed });
+            return s;
+          });
+        }
+      });
+      return m;
+    });
+  }, [liveSelective]);
+
+  useEffect(() => {
+    if (allFixtures && Array.isArray(allFixtures) && selectedDate) {
+      try {
+        dispatch(fixturesActions.setFixturesByDate({ date: selectedDate, fixtures: allFixtures as any }));
+      } catch {}
+    }
+  }, [allFixtures, selectedDate, dispatch]);
+
   // Smart cache adjustment based on live match detection and proximity to kickoff
   useEffect(() => {
     if (!allFixtures || allFixtures.length === 0) return;
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = format(new Date(), "yyyy-MM-dd");
     const isToday = selectedDate === today;
     const now = new Date();
 
@@ -1176,9 +1249,9 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
     if ((liveMatches.length > 0 || shouldBeLiveMatches.length > 0) && isToday) {
       // LIVE matches detected OR matches that should be live - optimized for live data
       newCacheConfig = {
-        staleTime: 2 * 60 * 1000, // 2 minutes - balanced for performance
-        refetchInterval: 120 * 1000, // 120 seconds - optimized to prevent IDE freeze
-        refetchOnWindowFocus: false, // Disabled to reduce unnecessary requests
+        staleTime: 60 * 1000,
+        refetchInterval: 60 * 1000,
+        refetchOnWindowFocus: false,
         refetchOnReconnect: true,
       };
       console.log(
@@ -1440,6 +1513,23 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
     return grouped;
   }, [allFixtures, selectedDate]);
 
+  useEffect(() => {
+    const groups = fixturesByLeague ? Object.values(fixturesByLeague) : [];
+    const teamIds = new Set<number | string>();
+    const leagueIds = new Set<number | string>();
+    groups.forEach((g: any) => {
+      if (g?.league?.id) leagueIds.add(g.league.id);
+      (g?.fixtures || []).forEach((f: any) => {
+        if (f?.teams?.home?.id) teamIds.add(f.teams.home.id);
+        if (f?.teams?.away?.id) teamIds.add(f.teams.away.id);
+      });
+    });
+    const urls: string[] = [];
+    leagueIds.forEach((id) => urls.push(`/api/league-logo/${id}`));
+    teamIds.forEach((id) => urls.push(`/api/team-logo/square/${id}?size=64`));
+    urls.forEach((u) => { const img = new Image(); img.src = u; });
+  }, [fixturesByLeague]);
+
   // Enhanced team mapping and analysis in useEffect
   useEffect(() => {
     if (fixturesByLeague && Object.keys(fixturesByLeague).length > 0) {
@@ -1513,7 +1603,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
         });
 
         // Legacy team name analysis for comparison
-        const legacyAnalysisResult = teamNameExtractor.analyzeFixtures(
+        const legacyAnalysisResult: any = teamNameExtractor.analyzeFixtures(
           Object.values(fixturesByLeague).flatMap((group) => group.fixtures),
         );
 
@@ -1532,7 +1622,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
             generateCompleteTeamMapping(selectedDate);
 
           (window as any).generateAllTeamMappings = () =>
-            generateSeasonWideTeamMapping();
+            (window as any).generateSeasonWideTeamMapping?.();
 
           (window as any).generateMappingForLeagues = (leagueIds: number[]) =>
             smartTeamTranslation.generateMappingForLeagues(leagueIds);
@@ -1542,7 +1632,9 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
 
           (window as any).clearLearnedMappings = () => {
             localStorage.removeItem("smart_translation_learned_mappings");
-            smartTeamTranslation.clearCache();
+            if (typeof smartTeamTranslation.clearCache === 'function') {
+              smartTeamTranslation.clearCache();
+            }
             console.log("🗑️ [SmartTranslation] Cleared all learned mappings");
           };
 
@@ -1594,9 +1686,9 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
   useEffect(() => {
     try {
       // Clear smart translation cache to fix any incorrect mappings
-      smartTeamTranslation.clearCache();
-      smartLeagueTranslation.clearCache();
-      smartCountryTranslation.clearCache();
+      smartTeamTranslation.clearCache?.();
+      (smartLeagueTranslation as any).clearCache?.();
+      (smartCountryTranslation as any).clearCache?.();
 
       // Force clear localStorage cache for corrupted translations
       const corruptedKeys = [
@@ -1794,6 +1886,93 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
   const [previousMatchStatuses, setPreviousMatchStatuses] = useState<
     Map<number, string>
   >(new Map());
+  const [statusOverrides, setStatusOverrides] = useState<Map<number, { short: string; elapsed?: number }>>(new Map());
+  const [scoreOverrides, setScoreOverrides] = useState<Map<number, { home: number; away: number }>>(new Map());
+  const [finalizedMatches, setFinalizedMatches] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!fixturesByLeague || Object.keys(fixturesByLeague).length === 0) return;
+    const liveSet = new Set(["LIVE", "LIV", "1H", "HT", "2H", "ET", "BT", "P", "INT"]);
+    const interval = setInterval(() => {
+      setStatusOverrides((prev) => {
+        const now = Date.now();
+        const m = new Map(prev);
+        Object.values(fixturesByLeague).forEach((group: any) => {
+          group.fixtures.forEach((f: any) => {
+            const id = f.fixture.id;
+            const baseStatus = f.fixture.status.short;
+            // If fixture reports finished, ensure we clear any override
+            if (["FT","AET","PEN","AWD","WO","ABD","CANC","SUSP"].includes(baseStatus)) {
+              m.delete(id);
+              return;
+            }
+            const s = m.get(id)?.short ?? baseStatus;
+            if (liveSet.has(s)) {
+              const start = new Date(f.fixture.date).getTime();
+              const e = Math.max(1, Math.min(120, Math.floor((now - start) / 60000)));
+              m.set(id, { short: s, elapsed: e });
+            }
+          });
+        });
+        return m;
+      });
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [fixturesByLeague]);
+
+  useEffect(() => {
+    if (!fixturesByLeague || Object.keys(fixturesByLeague).length === 0) return;
+    const entries = Object.values(fixturesByLeague).flatMap((g: any) => g.fixtures);
+    entries.forEach((f: any) => {
+      const id = f?.fixture?.id;
+      if (!id || finalizedMatches.has(id)) return;
+      const baseStatus = f?.fixture?.status?.short;
+      const override = statusOverrides.get(id);
+      const s = override?.short ?? baseStatus;
+      const e = override?.elapsed ?? f?.fixture?.status?.elapsed;
+      const matchTimeMs = new Date(f?.fixture?.date).getTime();
+      const hoursSinceKickoff = (Date.now() - matchTimeMs) / (1000 * 60 * 60);
+      const isEnded = ["FT","AET","PEN","AWD","WO","ABD","CANC","SUSP"].includes(s || "");
+      const shouldFinalize = !isEnded && ((typeof e === "number" && e >= 110) || s === "PST" || ((s === "NS" || s === "TBD") && hoursSinceKickoff > 2));
+      if (isEnded || shouldFinalize) {
+        (async () => {
+          try {
+            const res = await fetch(`/api/fixtures/${id}/events`);
+            if (!res.ok) return;
+            const data = await res.json();
+            const events = Array.isArray(data) ? data : data?.response || [];
+            let home = f?.goals?.home ?? 0;
+            let away = f?.goals?.away ?? 0;
+            const homeId = f?.teams?.home?.id;
+            const awayId = f?.teams?.away?.id;
+            if (events.length) {
+              home = 0; away = 0;
+              events.forEach((ev: any) => {
+                const txt = (ev?.type || ev?.detail || "").toLowerCase();
+                const teamId = ev?.team?.id;
+                if (!teamId) return;
+                const isGoal = txt.includes("goal") || txt.includes("penalty") || txt.includes("own goal");
+                if (!isGoal) return;
+                if (teamId === homeId) home++;
+                else if (teamId === awayId) away++;
+              });
+            }
+            setScoreOverrides((prev) => {
+              const m = new Map(prev);
+              m.set(id, { home, away });
+              return m;
+            });
+            setStatusOverrides((prev) => {
+              const m = new Map(prev);
+              m.set(id, { short: "FT", elapsed: undefined });
+              return m;
+            });
+            setFinalizedMatches((prev) => new Set(prev).add(id));
+          } catch {}
+        })();
+      }
+    });
+  }, [fixturesByLeague, statusOverrides, finalizedMatches]);
 
   // Function to trigger the kickoff flash effect
   const triggerKickoffFlash = useCallback(
@@ -1877,8 +2056,11 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
           // Force status to 1H (first half) and set elapsed time
           currentStatus = "1H";
           const estimatedElapsed = Math.max(1, Math.min(45, Math.floor(minutesSinceKickoff)));
-          fixture.fixture.status.short = "1H";
-          fixture.fixture.status.elapsed = estimatedElapsed;
+          setStatusOverrides((prev) => {
+            const m = new Map(prev);
+            m.set(matchId, { short: "1H", elapsed: estimatedElapsed });
+            return m;
+          });
         }
       }
 
@@ -1909,6 +2091,51 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
           `🔵 [FINISH DETECTION] Match ${matchId} transitioned from ${previousStatus} to ${currentStatus}`,
         );
         triggerFinishFlash(matchId);
+
+        // Clear any live overrides once finished
+        setStatusOverrides((prev) => {
+          const m = new Map(prev);
+          m.delete(matchId);
+          return m;
+        });
+
+        // Prefer fixture goals if present; otherwise try to reconcile from events endpoint
+        const gh = fixture.goals?.home;
+        const ga = fixture.goals?.away;
+        if (typeof gh === "number" && typeof ga === "number") {
+          setScoreOverrides((prev) => {
+            const m = new Map(prev);
+            m.set(matchId, { home: gh, away: ga });
+            return m;
+          });
+        } else {
+          // Fallback: derive final score from events
+          (async () => {
+            try {
+              const res = await fetch(`/api/fixtures/${matchId}/events`);
+              if (!res.ok) return;
+              const data = await res.json();
+              const events = Array.isArray(data) ? data : data?.response || [];
+              let home = 0;
+              let away = 0;
+              const homeId = fixture.teams?.home?.id;
+              const awayId = fixture.teams?.away?.id;
+              events.forEach((ev: any) => {
+                const type = ev?.type || ev?.detail || "";
+                const teamId = ev?.team?.id;
+                const isGoal = String(type).toLowerCase().includes("goal");
+                if (!isGoal || !teamId) return;
+                if (teamId === homeId) home++;
+                else if (teamId === awayId) away++;
+              });
+              setScoreOverrides((prev) => {
+                const m = new Map(prev);
+                m.set(matchId, { home, away });
+                return m;
+              });
+            } catch {}
+          })();
+        }
       }
     });
 
@@ -2169,10 +2396,15 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
       {/* Individual League Cards */}
       {leagueEntries
         .sort(([aId], [bId]) => {
-          // Define priority order - same as MyNewLeague
+          // Define priority order - UEFA first, Friendlies later
           const priorityOrder = [
-            32, 38, 39, 29, 850, 15, 78, 140, 135, 79, 61, 2, 5, 22, 10, 11,
-            1022, 772, 307, 71, 72, 667, 301, 3, 848, 73, 75, 239, 233, 253,
+            32, 38, 39, 29, 850, 15, 78, 140, 135, 79, 61,
+            // UEFA competitions
+            2, 3, 848, 531,
+            // Other major leagues
+            5, 22, 1022, 772, 307, 71, 72, 301, 73, 75, 239, 233, 253,
+            // Friendlies after UEFA
+            11, 10, 667,
           ];
 
           const aIndex = priorityOrder.indexOf(Number(aId));
@@ -2193,6 +2425,32 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
         .map(([leagueId, { league, fixtures }]) => {
           const leagueIdNum = Number(leagueId);
           const isExpanded = expandedLeagues.has(`league-${leagueIdNum}`);
+
+          const baseList = fixtures as any[];
+          const leagueNameLower = (league?.name || '').toLowerCase();
+          const isUEFACompetition = [2, 3, 848, 531].includes(leagueIdNum) || leagueNameLower.includes('uefa');
+          const isFriendlies = leagueIdNum === 10 || leagueIdNum === 667 || leagueNameLower.includes('friendlies');
+          const popularityFiltered = isUEFACompetition
+            ? baseList // show all UEFA fixtures, no popularity filter
+            : baseList.length > 7 && !isFriendlies
+              ? baseList.filter((f: any) => {
+                  const hid = f?.teams?.home?.id;
+                  const aid = f?.teams?.away?.id;
+                  return (
+                    DEFAULT_POPULAR_TEAMS.includes(hid) ||
+                    DEFAULT_POPULAR_TEAMS.includes(aid)
+                  );
+                })
+              : baseList;
+          const filteredMatchList = (popularityFiltered.length > 0 ? popularityFiltered : baseList)
+            .filter((fixture: any) => {
+              const status = fixture?.fixture?.status?.short;
+              const isLive = ["LIVE","LIV","1H","HT","2H","ET","BT","P","INT"].includes(status);
+              const isEnded = ["FT","AET","PEN"].includes(status);
+              const isUpcoming = ["NS","TBD","PST"].includes(status);
+              return isLive || isEnded || isUpcoming;
+            })
+            .slice(0, 18);
 
           return (
             <div
@@ -2227,15 +2485,14 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
                 </button>
 
                 <LazyImage
-                  src={
-                    league.logo ||
-                    `/api/league-logo/${leagueIdNum}` ||
-                    "/assets/matchdetaillogo/fallback.png"
-                  }
+                  src={`/api/league-logo/${leagueIdNum}`}
+                  secondarySrc={league.logo || undefined}
                   alt={league.name || "Unknown League"}
                   className="w-6 h-6 md:w-7 md:h-7 object-contain rounded-full flex-shrink-0"
                   style={{ backgroundColor: "transparent" }}
-                  loading="lazy"
+                  loading="eager"
+                  priority="high"
+                  fallbackSrc="/assets/fallback-logo.svg"
                 />
                 <div className="flex flex-col flex-1 text-left min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -2611,7 +2868,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
               {/* Matches - Show when league is expanded */}
               {isExpanded && (
                 <div className="match-cards-wrapper ">
-                  {fixtures.map((fixture: FixtureData) => {
+                  {filteredMatchList.map((fixture: FixtureData) => {
                     const matchId = fixture.fixture.id;
                     const isHalftimeFlash = halftimeFlashMatches.has(matchId);
                     const isFulltimeFlash = fulltimeFlashMatches.has(matchId);
@@ -2735,8 +2992,9 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
                               }}
                             >
                               {(() => {
-                                const status = fixture.fixture.status.short;
-                                const elapsed = fixture.fixture.status.elapsed;
+                                const override = statusOverrides.get(matchId);
+                                const status = override?.short ?? fixture.fixture.status.short;
+                                const elapsed = override?.elapsed ?? fixture.fixture.status.elapsed;
 
                                 // Check if match finished more than 4 hours ago
                                 const matchDateTime = new Date(
@@ -2832,38 +3090,28 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
                                   );
                                 }
 
+                                // If finalized, force Ended label
+                                if (finalizedMatches.has(matchId)) {
+                                  return (
+                                    <div className="match-status-label status-ended">{t("ended")}</div>
+                                  );
+                                }
+
                                 // Postponed/Cancelled matches
-                                if (
-                                  [
-                                    "PST",
-                                    "CANC",
-                                    "ABD",
-                                    "SUSP",
-                                    "AWD",
-                                    "WO",
-                                  ].includes(status)
-                                ) {
+                                if (["PST","CANC","ABD","SUSP","AWD","WO"].includes(status)) {
                                   return (
                                     <div className="match-status-label status-postponed">
-                                      {status === "PST"
-                                        ? t("postponed")
-                                        : status === "CANC"
-                                          ? t("cancelled")
-                                          : status === "ABD"
-                                            ? t("abandoned")
-                                            : status === "SUSP"
-                                              ? t("suspended")
-                                              : status === "AWD"
-                                                ? t("awarded")
-                                                : status === "WO"
-                                                  ? t("walkover")
-                                                  : status}
+                                      {status === "PST" ? t("postponed") :
+                                       status === "CANC" ? t("cancelled") :
+                                       status === "ABD" ? t("abandoned") :
+                                       status === "SUSP" ? t("suspended") :
+                                       status === "AWD" ? t("awarded") : t("walkover")}
                                     </div>
                                   );
                                 }
 
-                                // Check for overdue matches that should be marked as postponed
-                                if (status === "NS" || status === "TBD") {
+                                // Check for overdue matches that should be marked as postponed (unless finalized)
+                                if (!finalizedMatches.has(matchId) && (status === "NS" || status === "TBD")) {
                                   const matchTime = new Date(
                                     fixture.fixture.date,
                                   );
@@ -2990,11 +3238,15 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
                               {/* Score/Time Center */}
                               <div className="match-score-container">
                                 {(() => {
-                                  const status = fixture.fixture.status.short;
+                                  const override = statusOverrides.get(matchId);
+                                  const status = override?.short ?? fixture.fixture.status.short;
+
+                                  // If finalized, always show final score
+                                  const isFinalized = finalizedMatches.has(matchId);
 
                                   // Live matches - show current score
                                   if (
-                                    [
+                                    isFinalized || [
                                       "LIVE",
                                       "LIV",
                                       "1H",
@@ -3010,13 +3262,13 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
                                   ) {
                                     // Use fulltime score if available, otherwise use goals
                                     const homeScore =
-                                      fixture.score?.fulltime?.home ??
-                                      fixture.goals?.home ??
-                                      0;
+                                      (scoreOverrides.get(matchId)?.home ??
+                                        fixture.score?.fulltime?.home ??
+                                        fixture.goals?.home ?? 0);
                                     const awayScore =
-                                      fixture.score?.fulltime?.away ??
-                                      fixture.goals?.away ??
-                                      0;
+                                      (scoreOverrides.get(matchId)?.away ??
+                                        fixture.score?.fulltime?.away ??
+                                        fixture.goals?.away ?? 0);
 
                                     return (
                                       <div className="match-score-display">
@@ -3035,7 +3287,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
 
                                   // Ended matches - show final score
                                   if (
-                                    [
+                                    isFinalized || [
                                       "FT",
                                       "AET",
                                       "PEN",
@@ -3048,13 +3300,13 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
                                   ) {
                                     // Use fulltime score if available, otherwise use goals
                                     const homeScore =
-                                      fixture.score?.fulltime?.home ??
-                                      fixture.goals?.home ??
-                                      0;
+                                      (scoreOverrides.get(matchId)?.home ??
+                                        fixture.score?.fulltime?.home ??
+                                        fixture.goals?.home ?? 0);
                                     const awayScore =
-                                      fixture.score?.fulltime?.away ??
-                                      fixture.goals?.away ??
-                                      0;
+                                      (scoreOverrides.get(matchId)?.away ??
+                                        fixture.score?.fulltime?.away ??
+                                        fixture.goals?.away ?? 0);
 
                                     return (
                                       <div className="match-score-display">
@@ -3369,6 +3621,10 @@ const LazyMyNewLeague2Wrapper: React.FC<MyNewLeague2Props> = (props) => {
     rootMargin: "200px", // Start loading 200px before it comes into view
   });
 
+  // Always render the full component to ensure fetching for any selected date,
+  // avoiding intersection gating that can prevent loads when the card is off-screen.
+  return <MyNewLeague2Component {...props} />;
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -3387,10 +3643,7 @@ const LazyMyNewLeague2Wrapper: React.FC<MyNewLeague2Props> = (props) => {
   const hasCachedData =
     cachedData && Array.isArray(cachedData) && cachedData.length > 0;
 
-  // If we have cached data OR component has intersected, show the actual component
-  if (hasCachedData || hasIntersected) {
-    return <MyNewLeague2Component {...props} />;
-  }
+  // (unreachable after early return)
 
   // If no cached data and not intersected yet, show proper loading skeleton
   if (!hasIntersected) {
@@ -3511,4 +3764,4 @@ const LazyMyNewLeague2Wrapper: React.FC<MyNewLeague2Props> = (props) => {
   return <MyNewLeague2Component {...props} />;
 };
 
-export default LazyMyNewLeague2Wrapper;
+export default MyNewLeague2Component;

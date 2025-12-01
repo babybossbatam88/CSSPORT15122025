@@ -182,8 +182,8 @@ export function RoundBadge({
   // Smart round text formatting with automatic learning
   const formatRoundText = React.useCallback((round: string, leagueName?: string): string | null => {
     if (!round || round === "TBD" || round === "N/A") return null;
-
-    const lowerRound = round.toLowerCase().trim();
+    const original = round.trim();
+    const lowerRound = original.toLowerCase();
     const cacheKey = `${lowerRound}_${leagueName?.toLowerCase() || ''}`;
     
     // Check if we've already learned this round
@@ -208,6 +208,10 @@ export function RoundBadge({
             translatedText = translation.replace('{{value}}', formatValue);
           } else {
             translatedText = `${formatValue} Round`; // fallback
+          }
+          // If mapping results in numeric-only, prefer the full original text
+          if (/^\d+(st|nd|rd|th)?$/.test(translatedText)) {
+            translatedText = original;
           }
         } else {
           // Handle nested translation objects for simple translations
@@ -245,7 +249,7 @@ export function RoundBadge({
     }
 
     // Fallback for unknown rounds - try to make them more readable
-    const fallbackText = round.length > 20 ? round.substring(0, 17) + "..." : round;
+    const fallbackText = original.length > 20 ? original.substring(0, 17) + "..." : original;
     
     // Cache even the fallback to avoid repeated processing
     LEARNED_ROUNDS_CACHE.set(cacheKey, fallbackText);

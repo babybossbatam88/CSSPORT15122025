@@ -5,6 +5,7 @@ import { Filter, Activity } from "lucide-react";
 import { Calendar } from "../ui/calendar";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useCentralData } from "@/providers/CentralDataProvider";
 
 import { useTranslation, useLanguage } from "@/contexts/LanguageContext";
 
@@ -49,6 +50,7 @@ export const TodayMatchPageCard = ({
   const { t } = useTranslation();
   const { currentLanguage } = useLanguage();
   const { isMobile } = useDeviceInfo();
+  const { fixtures: centralFixtures, liveFixtures: centralLiveFixtures } = useCentralData();
 
   // Calendar translation helpers
   const getMonthName = (monthIndex: number): string => {
@@ -184,23 +186,8 @@ export const TodayMatchPageCard = ({
   };
 
   // Fetch live fixtures once when either live filter is active
-  const { data: sharedLiveFixtures = [], isLoading: isLoadingLive } = useQuery({
-    queryKey: ["shared-live-fixtures"],
-    queryFn: async () => {
-      console.log("Fetching shared live fixtures");
-      const response = await apiRequest("GET", "/api/fixtures/live");
-      const data = await response.json();
-      console.log(`Received ${data.length} shared live fixtures`);
-      return data;
-    },
-    staleTime: 30000,
-    gcTime: 2 * 60 * 1000,
-    enabled: liveFilterActive, // Only fetch when live filter is active
-    refetchOnWindowFocus: true,
-    refetchOnMount: true,
-    refetchOnReconnect: true,
-    refetchInterval: 60000, // 60 seconds - optimized to prevent IDE freeze
-  });
+  const sharedLiveFixtures = centralLiveFixtures;
+  const isLoadingLive = false;
 
   console.log(`📊 [TodayMatchPageCard] Rendering for date: ${selectedDate}`);
 
@@ -249,7 +236,10 @@ export const TodayMatchPageCard = ({
   };
 
   // State to share fixtures from MyNewLeague2
-  const [sharedAllFixtures, setSharedAllFixtures] = useState<any[]>([]);
+  const [sharedAllFixtures, setSharedAllFixtures] = useState<any[]>(centralFixtures || []);
+  useEffect(() => {
+    setSharedAllFixtures(centralFixtures || []);
+  }, [centralFixtures]);
 
 
   return (

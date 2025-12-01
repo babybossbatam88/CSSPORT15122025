@@ -131,6 +131,7 @@ const MyCircularFlag: React.FC<MyCircularFlagProps> = ({
       Japan: "JP",
       Thailand: "TH",
       Mongolia: "MN",
+     
       Indonesia: "ID",
       Laos: "LA",
       Philippines: "PH",
@@ -202,6 +203,8 @@ const MyCircularFlag: React.FC<MyCircularFlagProps> = ({
     Belgium: "be",
     Croatia: "hr",
     Cyprus: "cy",
+     Macau: "mo",
+     "N. Mariana Islands": "mp",
     Poland: "pl",
     Romania: "ro",
     Ukraine: "ua",

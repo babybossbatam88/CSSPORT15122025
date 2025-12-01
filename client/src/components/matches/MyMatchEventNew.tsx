@@ -1124,7 +1124,7 @@ const MyMatchEventNew: React.FC<MyMatchEventNewProps> = ({
               : `${isDarkTheme ? "bg-gray-800 text-white border-white hover:bg-gray-700" : "bg-white text-blue-400 border-blue-400 hover:bg-gray-200"} border`
           }`}
         >
-          All
+          {t('tabs_all')}
         </button>
         <button
           onClick={() => setActiveTab("top")}
@@ -1134,7 +1134,7 @@ const MyMatchEventNew: React.FC<MyMatchEventNewProps> = ({
               : `${isDarkTheme ? "bg-gray-800 text-white border-white hover:bg-gray-700" : "bg-white text-blue-400 border-blue-400 hover:bg-gray-200"} border`
           }`}
         >
-          Top
+          {t('tabs_top')}
         </button>
         <button
           onClick={() => setActiveTab("commentary")}
@@ -1144,7 +1144,7 @@ const MyMatchEventNew: React.FC<MyMatchEventNewProps> = ({
               : `${isDarkTheme ? "bg-gray-800 text-white border-white hover:bg-gray-700" : "bg-white text-blue-400 border-blue-400 hover:bg-gray-200"} border`
           }`}
         >
-          Commentary
+          {t('tabs_commentary')}
         </button>
       </div>
 

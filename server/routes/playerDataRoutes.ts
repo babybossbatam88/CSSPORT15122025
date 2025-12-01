@@ -14,12 +14,16 @@ router.post('/player-data', async (req, res) => {
   console.log(`🔍 [PlayerData] Fetching data for player ${playerId}, season ${season || '2025'}`);
 
   try {
+    const apiKey = process.env.RAPIDAPI_KEY || process.env.RAPID_API_KEY || '';
+    if (!apiKey) {
+      return res.status(500).json({ error: 'RapidAPI key not configured' });
+    }
     const response = await fetch(
       `https://api-football-v1.p.rapidapi.com/v3/players?id=${playerId}&season=${season || '2025'}`,
       {
         headers: {
           'X-RapidAPI-Host': 'api-football-v1.p.rapidapi.com',
-          'X-RapidAPI-Key': process.env.RAPIDAPI_KEY || process.env.RAPID_API_KEY || '18df86e6b3msha3430096f8da518p1ffd93jsnc21a6cf7f527',
+          'X-RapidAPI-Key': apiKey,
         },
         timeout: 10000,
       }

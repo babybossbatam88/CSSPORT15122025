@@ -293,7 +293,7 @@ const MyNewPopularLeague: React.FC<MyNewPopularLeagueProps> = ({
     const yesterdayString = format(yesterday, "yyyy-MM-dd");
 
     // First, filter fixtures to only include those for the selected date
-    const dateFilteredFixtures = fixtures.filter((fixture) => {
+    const dateFilteredFixtures = fixtures.filter((fixture: any) => {
       if (!fixture?.fixture?.date || !fixture?.fixture?.status?.short) {
         return false;
       }
@@ -408,7 +408,7 @@ const MyNewPopularLeague: React.FC<MyNewPopularLeagueProps> = ({
 
     // Process each major competition with enhanced filtering on date-filtered fixtures
     Object.entries(MAJOR_COMPETITIONS).forEach(([competitionName, leagueIds]) => {
-      const competitionMatches = dateFilteredFixtures.filter((fixture) => {
+      const competitionMatches = dateFilteredFixtures.filter((fixture: any) => {
         // Check if fixture belongs to this competition
         if (!leagueIds.includes(fixture.league?.id)) {
           return false;
@@ -500,8 +500,18 @@ const MyNewPopularLeague: React.FC<MyNewPopularLeagueProps> = ({
     return competitionsWithMatches;
   }, [fixtures, selectedDate]);
 
+  function simpleHash(str: string): number {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      const char = str.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash |= 0;
+    }
+    return Math.abs(hash);
+  }
+
   const toggleStarCompetition = (competitionName: string) => {
-    const competitionHash = competitionName.replace(/\s+/g, "").toLowerCase().hashCode();
+    const competitionHash = simpleHash(competitionName.replace(/\s+/g, "").toLowerCase());
     setStarredCompetitions((prev) => {
       const newStarred = new Set(prev);
       if (newStarred.has(competitionHash)) {
@@ -537,22 +547,7 @@ const MyNewPopularLeague: React.FC<MyNewPopularLeagueProps> = ({
     });
   };
 
-  // Add hashCode method to String prototype for simple hashing
-  declare global {
-    interface String {
-      hashCode(): number;
-    }
-  }
-
-  String.prototype.hashCode = function() {
-    let hash = 0;
-    for (let i = 0; i < this.length; i++) {
-      const char = this.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32bit integer
-    }
-    return Math.abs(hash);
-  };
+  
 
   const showLoading = (isLoading && !fixtures?.length) || (isFetching && !fixtures?.length);
 
@@ -601,7 +596,7 @@ const MyNewPopularLeague: React.FC<MyNewPopularLeagueProps> = ({
     <>
       {/* Competition Cards with Team Display */}
       {majorCompetitionsData.map((competition, index) => {
-        const competitionHash = competition.name.replace(/\s+/g, "").toLowerCase().hashCode();
+        const competitionHash = simpleHash(competition.name.replace(/\s+/g, "").toLowerCase());
         const isStarred = starredCompetitions.has(competitionHash);
         const isExpanded = expandedCompetitions.has(competition.name);
 
@@ -826,8 +821,7 @@ const MyNewPopularLeague: React.FC<MyNewPopularLeagueProps> = ({
                     if (aUpcoming && bUpcoming) {
                       // Sort by time distance from now (nearest first)
                       const aDistance = Math.abs(aTime - nowTime);
-                      ```
-      const bDistance = Math.abs(bTime - nowTime);
+                      const bDistance = Math.abs(bTime - nowTime);
                       return aDistance - bDistance;
                     }
 

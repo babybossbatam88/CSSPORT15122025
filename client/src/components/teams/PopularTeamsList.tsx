@@ -311,7 +311,7 @@ const PopularTeamsList = () => {
     <div className="">
       <div className="w-full bg-white border border-gray-200">
         <div>
-          <h3 className="text-sm font-semibold mb-3 text-gray-900 border-b border-gray-200 px-2 py-2">
+          <h3 className="text-sm font-semibold mb-3 text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700 px-2 py-2">
             {currentLanguage === 'zh-hk' ? '熱門球隊' :
              currentLanguage === 'zh-tw' ? '熱門球隊' :
              currentLanguage === 'zh' ? '热门球队' :

@@ -1,5 +1,6 @@
 
 import { apiRequest } from './queryClient';
+import { replitProtection } from './replitAssistantProtection';
 
 interface CacheItem {
   data: any;
@@ -57,11 +58,29 @@ class BackgroundCache {
       const cached = await this.get(endpoint);
       if (cached) return;
 
-      const response = await apiRequest('GET', endpoint);
-      const data = await response.json();
+      // Use direct fetch to avoid noisy error logs on aborted prefetches
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      const res = await fetch(endpoint.startsWith('/') ? `${window.location.origin}${endpoint}` : endpoint, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'include',
+        mode: 'cors',
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (!res.ok) return; // silently ignore non-OK prefetches
+      const data = await res.json();
       this.set(endpoint, data);
-    } catch (error) {
-      console.warn('Prefetch failed for:', endpoint, error);
+    } catch (error: any) {
+      // Swallow aborts and transient network errors to prevent console noise
+      const msg = error?.message || '';
+      const name = error?.name || '';
+      if (name === 'AbortError' || msg.includes('ERR_ABORTED') || msg.includes('Failed to fetch')) {
+        // no-op
+      } else {
+        console.warn('Prefetch failed for:', endpoint, error);
+      }
     } finally {
       this.prefetchQueue.delete(endpoint);
     }
@@ -116,14 +135,17 @@ export const backgroundCache = new BackgroundCache();
 // Helper functions for common prefetch patterns
 export const prefetchMatchData = async (fixtureId: number) => {
   const endpoints = [
-    `/api/fixtures/${fixtureId}`,
-    `/api/fixtures/${fixtureId}/lineups`,
-    `/api/fixtures/${fixtureId}/statistics`,
-    `/api/fixtures/${fixtureId}/events`
+    { url: `/api/fixtures/${fixtureId}`, priority: 'high' as const, delay: 0 },
+    { url: `/api/fixtures/${fixtureId}/lineups`, priority: 'normal' as const, delay: 200 },
+    { url: `/api/fixtures/${fixtureId}/statistics`, priority: 'normal' as const, delay: 400 },
+    { url: `/api/fixtures/${fixtureId}/events`, priority: 'low' as const, delay: 1200 },
   ];
 
-  const promises = endpoints.map(endpoint => 
-    backgroundCache.prefetch(endpoint, 'normal')
+  const promises = endpoints.map(({ url, priority, delay }) =>
+    replitProtection.throttleApiCall(async () => {
+      if (delay > 0) await new Promise(r => setTimeout(r, delay));
+      await backgroundCache.prefetch(url, priority);
+    }, 250)
   );
 
   await Promise.allSettled(promises);

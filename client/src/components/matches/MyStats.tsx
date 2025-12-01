@@ -1,6 +1,7 @@
 
 import React from 'react';
 import '@/styles/MyStats.css';
+import { useTranslation } from '@/contexts/LanguageContext';
 
 interface MyStatsProps {
   homeStats: any;
@@ -27,6 +28,7 @@ const StatRowWithBars: React.FC<{
   const homeIsHigher = homeNum > awayNum;
   const awayIsHigher = awayNum > homeNum;
 
+  const { t } = useTranslation();
   return (
     <div className="py-2 border-b border-gray-100 last:border-b-0">
       <div className="flex items-center justify-between">
@@ -278,26 +280,27 @@ const MyStats: React.FC<MyStatsProps> = ({
     return bigChances.toString();
   };
 
+  const { t } = useTranslation();
   return (
     <div className="mystats-container">
       {/* Team Headers */}
-       <span className="flex text-sm  font-semibold  border-b py-3 ">Top Stats</span>
+       <span className="flex text-sm  font-semibold  border-b py-3 ">{t('top_stats')}</span>
       
       {/* Statistics with bars - Real API data */}
       <div className="space-y-1 -mx-2">
         {/* Always visible stats (first 4) */}
         <StatRowWithBars 
-          label="Ball Possession" 
+          label={t('ball_possession')} 
           homeValue={formatPercentage(getStatValue(homeStats.statistics, 'Ball Possession'))}
           awayValue={formatPercentage(getStatValue(awayStats.statistics, 'Ball Possession'))}
         />
         <StatRowWithBars 
-          label="Expected Goals" 
+          label={t('expected_goals')} 
           homeValue={calculateExpectedGoals(homeStats.statistics)}
           awayValue={calculateExpectedGoals(awayStats.statistics)}
         />
         <StatRowWithBars 
-          label="Total Shots" 
+          label={t('total_shots')} 
           homeValue={getStatValue(homeStats.statistics, 'Total Shots', ['Total shots'])}
           awayValue={getStatValue(awayStats.statistics, 'Total Shots', ['Total shots'])}
         />
@@ -306,32 +309,32 @@ const MyStats: React.FC<MyStatsProps> = ({
         {isExpanded && (
           <>
             <StatRowWithBars 
-              label="Shots On Target" 
+              label={t('shots_on_target')} 
               homeValue={getStatValue(homeStats.statistics, 'Shots off Goal', ['Shots off target'])}
               awayValue={getStatValue(awayStats.statistics, 'Shots off Goal', ['Shots off target'])}
             />
             
     
             <StatRowWithBars 
-              label="Corners" 
+              label={t('corners')} 
               homeValue={getStatValue(homeStats.statistics, 'Corner Kicks', ['Corners'])}
               awayValue={getStatValue(awayStats.statistics, 'Corner Kicks', ['Corners'])}
             />
             <StatRowWithBars 
-              label="Offsides" 
+              label={t('offsides')} 
               homeValue={getStatValue(homeStats.statistics, 'Offsides', ['Offside'])}
               awayValue={getStatValue(awayStats.statistics, 'Offsides', ['Offside'])}
             />
 
 
             <StatRowWithBars 
-              label="Red Cards" 
+              label={t('red_cards')} 
               homeValue={getStatValue(homeStats.statistics, 'Red Cards')}
               awayValue={getStatValue(awayStats.statistics, 'Red Cards')}
             />
 
             <StatRowWithBars 
-              label="Attacks" 
+              label={t('attacks')} 
               homeValue={calculateAttacks(homeStats.statistics)}
               awayValue={calculateAttacks(awayStats.statistics)}
             />

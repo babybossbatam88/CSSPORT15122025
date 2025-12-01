@@ -215,4 +215,94 @@ router.get('/test-teams/:team1/:team2', async (req, res) => {
   }
 });
 
+// Aggregated summary route: returns total wins/draws for the provided h2h
+router.get('/headtohead/summary', async (req, res) => {
+  try {
+    const { h2h, last = '50', season } = req.query as Record<string, string>;
+    if (!h2h || !h2h.includes('-')) {
+      return res.status(400).json({ error: 'h2h parameter is required (format: team1-team2)' });
+    }
+
+    const [team1Str, team2Str] = h2h.split('-');
+    const team1 = Number(team1Str);
+    const team2 = Number(team2Str);
+    if (isNaN(team1) || isNaN(team2)) {
+      return res.status(400).json({ error: 'h2h must contain valid numeric team IDs' });
+    }
+
+    const apiKey = process.env.RAPID_API_KEY || process.env.RAPIDAPI_KEY || '';
+    if (!apiKey) {
+      return res.status(500).json({ error: 'RapidAPI key not configured' });
+    }
+
+    const baseUrl = 'https://api-football-v1.p.rapidapi.com/v3/fixtures/headtohead';
+    const params = new URLSearchParams({ h2h, last });
+    if (season) params.append('season', season);
+    const url = `${baseUrl}?${params.toString()}`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'x-rapidapi-key': apiKey,
+        'x-rapidapi-host': 'api-football-v1.p.rapidapi.com'
+      }
+    });
+
+    if (!response.ok) {
+      // Normalize to empty summary when API returns 400/404
+      if (response.status === 400 || response.status === 404) {
+        return res.json({
+          homeWins: 0,
+          awayWins: 0,
+          draws: 0,
+          totalMatches: 0,
+          finishedMatches: 0,
+          message: 'No head-to-head data available'
+        });
+      }
+      const details = await response.text();
+      return res.status(response.status).json({ error: 'API error', details });
+    }
+
+    const data = await response.json();
+    const fixtures = Array.isArray(data?.response) ? data.response : [];
+    const finishedStatuses = new Set(['FT', 'AET', 'PEN']);
+
+    let homeWins = 0;
+    let awayWins = 0;
+    let draws = 0;
+    let finished = 0;
+
+    for (const fx of fixtures) {
+      const statusShort = fx?.fixture?.status?.short as string;
+      if (!finishedStatuses.has(statusShort)) continue;
+      finished++;
+      const homeScore = fx?.goals?.home;
+      const awayScore = fx?.goals?.away;
+      if (homeScore == null || awayScore == null) continue;
+      if (homeScore === awayScore) {
+        draws++;
+        continue;
+      }
+      // Determine winner relative to team1/team2 ids, not match home/away
+      const matchHomeId = fx?.teams?.home?.id;
+      const matchAwayId = fx?.teams?.away?.id;
+      const winnerId = homeScore > awayScore ? matchHomeId : matchAwayId;
+      if (winnerId === team1) homeWins++;
+      else if (winnerId === team2) awayWins++;
+    }
+
+    res.json({
+      homeWins,
+      awayWins,
+      draws,
+      totalMatches: fixtures.length,
+      finishedMatches: finished
+    });
+  } catch (error: any) {
+    console.error('❌ [H2H SUMMARY] Error:', error);
+    res.status(500).json({ error: 'Failed to compute head-to-head summary', details: error?.message });
+  }
+});
+
 export default router;

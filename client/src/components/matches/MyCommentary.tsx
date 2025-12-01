@@ -2,6 +2,7 @@ import React from "react";
 import { Avatar, AvatarImage, AvatarFallback } from "../ui/avatar";
 import MyAvatarInfo from "./MyAvatarInfo";
 import MyWorldTeamLogo from "../common/MyWorldTeamLogo";
+import { useTranslation } from "@/contexts/LanguageContext";
 interface MatchEvent {
   time: {
     elapsed: number;
@@ -40,6 +41,16 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
   getEventDescription,
   isHomeTeam,
 }) => {
+  const { t } = useTranslation();
+  const tt = (key: string, vars?: Record<string, string | number>) => {
+    let s = t(key);
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        s = s.replace(`{{${k}}}`, String(v));
+      }
+    }
+    return s;
+  };
   // Function to calculate the score at a given time
   const calculateScoreAtTime = (time: number) => {
     let homeScore = 0;
@@ -127,7 +138,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
       </div>
 
       <div className="p-2 border-t flex justify-center items-center text-xs">
-        <span>Commentary</span>
+        <span>{t("commentary_title")}</span>
       </div>
 
       {/* Commentary Events Section */}
@@ -410,35 +421,38 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                         key={`period-${index}`}
                         className="commentary-event-container"
                       >
-                        <div className="flex gap-3">
-                          {/* Time Column */}
-                          <div className="flex flex-col items-center min-w-[45px]">
-                            <div className="w-4 h-6 flex items-center justify-center">
-                              <img
-                                src="/assets/matchdetaillogo/i mark.svg"
-                                alt="Kick Off"
-                                className="w-4 h-4"
-                              />
-                            </div>
-                            {index < allCommentaryItems.length - 1 && (
+                          <div className="flex gap-3">
+                            {/* Time Column */}
+                            <div className="flex flex-col items-center min-w-[45px]">
+                              <div className="w-4 h-6 flex items-center justify-center">
+                                <img
+                                  src="/assets/matchdetaillogo/i mark.svg"
+                                  alt={t("commentary_kick_off")}
+                                  className="w-4 h-4"
+                                />
+                              </div>
+                              <div className="w-4 h-6 flex items-center justify-center mt-1">
+                                <img
+                                  src="/assets/matchdetaillogo/clock.png"
+                                  alt={t("commentary_kick_off")}
+                                  className="w-4 h-4"
+                                />
+                              </div>
+                              {index < allCommentaryItems.length - 1 && (
                               <div className="w-0.5 h-16 bg-gray-800 ml-1"></div>
-                            )}
-                          </div>
+                              )}
+                            </div>
 
                           {/* Content Column */}
                           <div className="flex-1">
-                            <div className="flex items-center gap-2 -ml-3 text-sm text-gray-700 leading-relaxed mt-0.5">
-                              <img
-                                src="/assets/matchdetaillogo/clock.png"
-                                alt="Kick Off"
-                                className="w-4 h-4"
-                              />
-                              <div>
-                                <div>Kick Off</div>
+                            <div className="flex flex-col gap-4 ml-0">
+                              <div className="text-xs text-gray-600 mt-1 leading-none">
+                                {t("commentary_first_half_begins")}
                               </div>
-                            </div>
-                            <div className="text-xs text-gray-600 mt-1 -ml-3">
-                              First Half begins.
+                              <div className="inline-flex items-center gap-2 text-sm text-gray-700 leading-none">
+                                
+                                <div>{t("commentary_kick_off")}</div>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -483,7 +497,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                               <div className="w-4 h-6 flex items-center justify-center">
                                 <img
                                   src="/assets/matchdetaillogo/i mark.svg"
-                                  alt="Penalty Shootout"
+                                  alt={t("commentary_penalty_shootout_begins")}
                                   className="w-4 h-4"
                                 />
                               </div>
@@ -493,7 +507,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                             {/* Content Column */}
                             <div className="flex-1">
                               <div className="flex items-center gap-2 -ml-3 text-sm text-gray-700 leading-relaxed mt-0.5">
-                                <div>Penalty Shootout begins</div>
+                                <div>{t("commentary_penalty_shootout_begins")}</div>
                                 <span>
                                   {homeTeam}: {(event as any).score?.split(' - ')[0]},{" "}
                                   {awayTeam}: {(event as any).score?.split(' - ')[1]}
@@ -530,7 +544,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                               <div className="flex items-center gap-2 -ml-3 -mt-1.5 text-xs font-medium">
                                 <img
                                   src="/assets/matchdetaillogo/clock.png"
-                                  alt="Full Time"
+                                  alt={t("ended")}
                                   className="w-4 h-4 opacity-80 flex-shrink-0"
                                 />
                                 <span className="text-lg font-bold text-gray-900">
@@ -581,7 +595,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                             <div className="w-4 h-6 flex items-center justify-center">
                               <img
                                 src="/assets/matchdetaillogo/i mark.svg"
-                                alt="Second Half"
+                                alt={t("commentary_second_half_begins")}
                                 className="w-4 h-4"
                               />
                             </div>
@@ -593,7 +607,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                           {/* Content Column */}
                           <div className="flex-1">
                             <div className="flex items-center gap-2 -ml-3 text-sm text-gray-700 leading-relaxed mt-0.5">
-                              <div>Second Half begins</div>
+                              <div>{t("commentary_second_half_begins")}</div>
                               <span>
                                 {homeTeam}: {halftimeScore.homeScore},{" "}
                                 {awayTeam}: {halftimeScore.awayScore}
@@ -664,7 +678,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                             <div className="flex items-center gap-2 -ml-3 -mt-1.5 text-xs font-medium">
                               <img
                                 src="/assets/matchdetaillogo/clock.png"
-                                alt="Half Time"
+                                alt={t("halftime")}
                                 className="w-4 h-4 opacity-80 flex-shrink-0"
                               />
                               <span className="text-lg font-bold text-gray-900">
@@ -704,14 +718,14 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                               {event.type === "period_start" ? (
                                 <img
                                   src="/assets/matchdetaillogo/i mark.svg"
-                                  alt="Period Start"
+                                  alt={t("commentary_kick_off")}
                                   className="w-4 h-4 ml-1 mb-2"
                                 />
                               ) : (
                                 <span className="text-white text-xs font-semi-bold mt-3.5 ">
                                   <img
                                     src="/assets/matchdetaillogo/i mark.svg"
-                                    alt="Half Time"
+                                    alt={t("halftime")}
                                     className="w-4 h-4 ml-0.5 mb-4"
                                   />
                                 </span>
@@ -732,7 +746,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                               <div className="flex items-center gap-2">
                                 <img
                                   src="/assets/matchdetaillogo/clock.png"
-                                  alt="Full Time"
+                                  alt={t("ended")}
                                   className="w-4 h-4 opacity-80 flex-shrink-0 -ml-2"
                                 />
                                 <div className="text-sm font-bold text-gray-900">
@@ -824,10 +838,10 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                           <div className="flex items-center gap-2 -ml-3 -mt-1.5 text-xs font-medium">
                             <img
                               src="/assets/matchdetaillogo/clock.png"
-                              alt="Full Time"
+                              alt={t("ended")}
                               className="w-4 h-4 opacity-80 flex-shrink-0"
                             />
-                            <span className="text-xs text-gray-600 mr-2">End of 90 Minutes</span>
+                            <span className="text-xs text-gray-600 mr-2">{t("commentary_end_90_minutes")}</span>
                             <span className="text-lg font-bold text-gray-900">
                               {finalScore.homeScore} - {finalScore.awayScore}
                             </span>
@@ -887,11 +901,11 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                                       <>
                                         <img
                                           src="/assets/matchdetaillogo/missed-penalty.svg"
-                                          alt="Missed Penalty"
+                                          alt={t("label_penalty_missed")}
                                           className="w-5 h-5 opacity-90 "
                                         />
                                         <span className="text-red-600 font-medium text-xs tracking-wider">
-                                          Penalty Missed!
+                                          {t("label_penalty_missed")}
                                         </span>
                                       </>
                                     );
@@ -900,11 +914,11 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                                       <>
                                         <img
                                           src="/assets/matchdetaillogo/penalty.svg"
-                                          alt="Penalty Goal"
+                                          alt={t("label_penalty")}
                                           className="w-5 h-5 opacity-90 "
                                         />
                                         <span className="text-green-600 font-medium  text-xs tracking-wider">
-                                          Penalty
+                                          {t("label_penalty")}
                                         </span>
                                       </>
                                     );
@@ -914,11 +928,11 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                                     <>
                                       <img
                                         src="/assets/matchdetaillogo/soccer-logo.svg"
-                                        alt="Own Goal"
+                                        alt={t("label_own_goal")}
                                         className="w-4 h-4 opacity-90 "
                                       />
                                       <span className="text-red-600 font-medium text-xs tracking-wider">
-                                        Own Goal
+                                        {t("label_own_goal")}
                                       </span>
                                     </>
                                   );
@@ -928,11 +942,11 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
 
                                       <img
                                         src="/assets/matchdetaillogo/blue ball.svg"
-                                        alt="Goal"
+                                        alt={t("label_goal")}
                                         className="w-4 h-4 opacity-90 "
                                       />
                                       <span className="text-green-500 font-bold text-sm tracking-wider">
-                                        Goal
+                                        {t("label_goal")}
                                       </span>
 
                                       <span className="text-lg font-bold text-green-400">
@@ -992,27 +1006,14 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
 
                                   if (detail.includes("penalty")) {
                                     if (detail.includes("missed")) {
-                                      return `💔 ${playerName} steps up to the penalty spot but fails to convert! The goalkeeper makes a crucial save or the ball goes wide. What a missed opportunity for ${teamName}!`;
+                                      return tt("desc_penalty_missed", { player: playerName, team: teamName });
                                     } else {
-                                      return `🎯 ${playerName} confidently steps up to take the penalty and finds the back of the net! Cool, calm, and collected from the spot. ${teamName} capitalize on their chance!`;
+                                      return tt("desc_penalty_scored", { player: playerName, team: teamName });
                                     }
                                   } else if (detail.includes("own goal")) {
-                                    return `😬 Unfortunately for ${playerName} and ${teamName}, this one goes into their own net! Sometimes these things happen in football - a moment of misfortune that changes the game.`;
+                                    return tt("desc_own_goal", { player: playerName, team: teamName });
                                   } else {
-                                    const goalCelebrations = [
-                                      `🔥 What a strike from ${playerName}! The ball flies into the net with precision and power!`,
-                                      `⚡ ${playerName} finds the perfect moment to strike! A brilliant finish that sends the crowd wild!`,
-                                      `🎯 ${playerName} shows excellent composure in front of goal! A clinical finish that makes all the difference!`,
-                                      `💫 Magical moment from ${playerName}! The ball nestles beautifully into the corner of the net!`,
-                                    ];
-                                    return (
-                                      goalCelebrations[
-                                        Math.floor(
-                                          Math.random() *
-                                            goalCelebrations.length,
-                                        )
-                                      ] + ` ${teamName} are celebrating!`
-                                    );
+                                    return tt("desc_goal_generic", { player: playerName, team: teamName });
                                   }
                                 })()}
                               </div>
@@ -1051,12 +1052,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                                   </div>
 
                                   <div className="text-sm text-gray-700 leading-relaxed -ml-3    ">
-                                    🎨 Brilliant setup from {event.assist.name}!
-                                    The vision and execution to create this
-                                    scoring opportunity was absolutely perfect.
-                                    Great teamwork between {event.assist.name}{" "}
-                                    and {event.player?.name || "the goalscorer"}
-                                    !
+                                    {tt("desc_assist_generic", { assist: event.assist.name, scorer: event.player?.name || "" })}
                                   </div>
                                 </>
                               )}
@@ -1070,18 +1066,18 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                                 .includes("yellow") ? (
                                 <img
                                   src="/assets/matchdetaillogo/card-icon.svg"
-                                  alt="Yellow Card"
+                                  alt={t("yellow_card")}
                                   className="w-4 h-4 opacity-80 flex-shrink-0"
                                 />
                               ) : (
                                 <img
                                   src="/assets/matchdetaillogo/red-card-icon.svg"
-                                  alt="Red Card"
+                                  alt={t("red_card")}
                                   className="w-4 h-4 opacity-80 flex-shrink-0"
                                 />
                               )}
                               <span className="text-gray-700 font-medium">
-                                {event.detail || "Card"}
+                                {event.detail?.toLowerCase().includes("yellow") ? t("yellow_card") : t("red_card")}
                               </span>
                                 <div className="ml-auto flex items-center gap-2">
 
@@ -1106,13 +1102,18 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                               </span>
                             </div>
                             <div className=" flex text-sm text-gray-700 leading-relaxed -ml-3">
-                              {`${event.player?.name || "Unknown Player"} (${event.team?.name || "Unknown Team"}) is shown the ${event.detail?.toLowerCase().includes("yellow") ? "yellow" : "red"} card${event.detail?.toLowerCase().includes("foul") ? " for a foul" : ""}.`}
-                              {event.comments &&
-                                event.comments.trim().length > 0 && (
-                                  <div className="text-xs text-gray-600 italic ml-1">
-                                    {event.comments}
-                                  </div>
-                                )}
+                              {tt("desc_card_generic", {
+                                player: event.player?.name || "Unknown Player",
+                                team: event.team?.name || "Unknown Team",
+                                color: event.detail?.toLowerCase().includes("yellow") ? t("color_yellow") : t("color_red"),
+                                reason: event.detail?.toLowerCase().includes("foul") ? t("desc_card_reason_foul") : "",
+                              })}
+                            {event.comments &&
+                              event.comments.trim().length > 0 && (
+                                <div className="text-xs text-gray-600 italic ml-1">
+                                  {event.comments}
+                                </div>
+                              )}
                             </div>
                           </div>
                         ) : event.type === "subst" ? (
@@ -1121,11 +1122,11 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                             <div className="flex items-center gap-2 -ml-3 -mt-1  px-1 text-xs font-medium bg-gradient-to-r from-green-50 to-blue-50 ">
                               <img
                                 src="/assets/matchdetaillogo/substitution.svg"
-                                alt="Substitution"
+                                alt={t("label_substitution")}
                                 className="w-4 h-4 opacity-80 flex-shrink-0"
                               />
                               <span className="text-gray-700 font-medium">
-                                Substitution
+                                {t("label_substitution")}
                               </span>
                               <div className="ml-auto flex items-center gap-2">
 
@@ -1178,7 +1179,7 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                             {/* Detailed substitution description */}
                             <div className="text-sm text-gray-700 leading-relaxed -ml-3 mb-4">
                               {event.assist?.name && event.player?.name
-                                ? `Substitution, ${event.team?.name || "Team"}. ${event.assist.name} replaces ${event.player.name}.`
+                                ? tt("desc_substitution", { team: event.team?.name || "Team", in: event.assist.name, out: event.player.name })
                                 : eventDescription}
                             </div>
                           </div>
@@ -1187,13 +1188,13 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                             <div className="flex items-center gap-2 -ml-3 py-1 text-xs font-medium">
                               <img
                                 src="/assets/matchdetaillogo/missed-penalty.svg"
-                                alt="VAR"
+                                alt={t("label_var")}
                                 className="w-4 h-4 opacity-80 flex-shrink-0"
                               />
                               <span className="text-gray-700 font-medium">
                                 {event.detail?.includes("Goal")
-                                  ? "Goal Disallowed"
-                                  : `VAR ${event.detail || "Review"}`}
+                                  ? t("label_goal_disallowed")
+                                  : tt("label_var_review", { detail: event.detail || "Review" })}
                               </span>
                             </div>
                             {event.player?.name && (
@@ -1211,7 +1212,6 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                             )}
                             <div className="text-sm text-gray-700 leading-relaxed -ml-3">
                               {(() => {
-                                // Enhanced VAR description based on event details
                                 if (
                                   event.detail
                                     ?.toLowerCase()
@@ -1220,19 +1220,19 @@ const MyCommentary: React.FC<MyCommentaryProps> = ({
                                     ?.toLowerCase()
                                     .includes("overturned")
                                 ) {
-                                  return `GOAL OVERTURNED BY VAR: ${event.player?.name || "Player"} (${event.team?.name || "Team"}) scores but the goal is ruled out after a VAR review.`;
+                                  return tt("desc_var_goal_overturned", { player: event.player?.name || "Player", team: event.team?.name || "Team" });
                                 } else if (
                                   event.detail
                                     ?.toLowerCase()
                                     .includes("no goal")
                                 ) {
-                                  return `VAR Decision: No Goal ${event.team?.name || "Team"}.`;
+                                  return tt("desc_var_no_goal", { team: event.team?.name || "Team" });
                                 } else if (
                                   event.detail
                                     ?.toLowerCase()
                                     .includes("penalty")
                                 ) {
-                                  return `VAR Review: Penalty decision for ${event.team?.name || "Team"}.`;
+                                  return tt("desc_var_penalty", { team: event.team?.name || "Team" });
                                 } else {
                                   return eventDescription;
                                 }

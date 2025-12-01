@@ -3,7 +3,7 @@ import axios from 'axios';
 
 // BetsAPI configuration
 const BETS_API_BASE_URL = 'https://api.betsapi.com/v1';
-const BETS_API_KEY = process.env.BETS_API_KEY || 'YOUR_BETS_API_KEY';
+const BETS_API_KEY = process.env.BETS_API_KEY || '';
 
 // Create axios instance for BetsAPI
 const betsApiClient = axios.create({
@@ -44,6 +44,9 @@ export const betsApiService = {
    */
   async getSportsNews(sportId: number = 1, page: number = 1, perPage: number = 10): Promise<BetsApiNewsArticle[]> {
     try {
+      if (!BETS_API_KEY) {
+        throw new Error('BetsAPI key not configured');
+      }
       console.log(`Fetching sports news from BetsAPI - Sport ID: ${sportId}, Page: ${page}, Per Page: ${perPage}`);
       
       const response = await betsApiClient.get('/news', {
@@ -104,6 +107,9 @@ export const betsApiService = {
    */
   async getLeagueNews(leagueId: number, page: number = 1, perPage: number = 10): Promise<BetsApiNewsArticle[]> {
     try {
+      if (!BETS_API_KEY) {
+        throw new Error('BetsAPI key not configured');
+      }
       console.log(`Fetching league news from BetsAPI - League ID: ${leagueId}`);
       
       const response = await betsApiClient.get('/news', {

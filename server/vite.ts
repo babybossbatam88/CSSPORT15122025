@@ -32,8 +32,8 @@ export async function setupVite(app: Express, server: Server) {
     customLogger: {
       ...viteLogger,
       error: (msg, options) => {
+        // Log Vite errors but keep the dev server running
         viteLogger.error(msg, options);
-        process.exit(1);
       },
     },
     server: serverOptions,
@@ -61,8 +61,14 @@ export async function setupVite(app: Express, server: Server) {
       const page = await vite.transformIndexHtml(url, template);
       res.status(200).set({ "Content-Type": "text/html" }).end(page);
     } catch (e) {
+      // Gracefully return an error page instead of crashing or delegating
       vite.ssrFixStacktrace(e as Error);
-      next(e);
+      res
+        .status(500)
+        .set({ "Content-Type": "text/html" })
+        .end(
+          `<!doctype html><html><head><meta charset="utf-8" /><title>Service unavailable</title></head><body style="background:#111;color:#eee;font-family:system-ui,Segoe UI,Arial;display:flex;align-items:center;justify-content:center;height:100vh"><div><div style="font-size:48px;line-height:1">⚠️</div><div style="margin-top:12px">Service is unavailable. Check the dev server terminal for the build error.</div></div></body></html>`
+        );
     }
   });
 }

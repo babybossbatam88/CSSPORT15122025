@@ -1,31 +1,38 @@
-import React, { useState, Suspense, lazy } from "react";
+import React, { useState, Suspense } from "react";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useSelector } from "react-redux";
 import { RootState } from "@/lib/store";
 import { useDeviceInfo } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import PopularLeaguesList from "@/components/leagues/PopularLeaguesList";
 import PopularTeamsList from "@/components/teams/PopularTeamsList";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 
 // Lazy load components to reduce initial bundle size
-const MyHomeFeaturedMatchNew = lazy(
+const MyHomeFeaturedMatchNew = lazyWithRetry(
   () => import("@/components/matches/MyHomeFeaturedMatchNew"),
 );
-const HomeTopScorersList = lazy(
+const HomeTopScorersList = lazyWithRetry(
   () => import("@/components/leagues/HomeTopScorersList"),
 );
-const LeagueStandingsFilter = lazy(
+const LeagueStandingsFilter = lazyWithRetry(
   () => import("@/components/leagues/LeagueStandingsFilter"),
 );
-const MyAllLeague = lazy(() => import("@/components/matches/MyAllLeague"));
-const MyMainLayoutRight = lazy(
+const MyAllLeague = lazyWithRetry(() => import("@/components/matches/MyAllLeague"));
+const MyMainLayoutRight = lazyWithRetry(
   () => import("@/components/layout/MyMainLayoutRight"),
 );
-const MyInfo = lazy(() => import("@/components/info/MyInfo"));
+const MyInfo = lazyWithRetry(() => import("@/components/info/MyInfo"));
 
 const MyRightContent: React.FC = () => {
   const selectedDate = useSelector((state: RootState) => state.ui.selectedDate);
   const [selectedFixture, setSelectedFixture] = useState<any>(null);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const { isMobile } = useDeviceInfo();
+
+  React.useEffect(() => {
+    import("@/components/matches/MyHomeFeaturedMatchNew").catch(() => {});
+  }, []);
 
   const handleMatchCardClick = (fixture: any) => {
     console.log("🎯 [MyRightContent] Match selected:", {
@@ -34,25 +41,29 @@ const MyRightContent: React.FC = () => {
       league: fixture?.league?.name,
     });
     setSelectedFixture(fixture);
+    setIsDetailsOpen(true);
   };
 
   const handleCloseDetails = () => {
     console.log(
       "🎯 [MyRightContent] Closing match details - triggering slide animation only",
     );
-    setSelectedFixture(null);
+    setIsDetailsOpen(false);
+    try {
+      window.dispatchEvent(new CustomEvent('rightContent:closeDetails'));
+    } catch {}
   };
 
   return (
     <div
-      className="h-full min-h-0 relative overflow-y-auto"
+      className="h-full min-h-0 relative "
       style={{ maxHeight: "calc(200vh - 300px)" }}
     >
       {/* Main content - always rendered, keeps state active */}
       <div
         className={cn(
-          "h-full min-h-0 space-y-2 pb-4 absolute inset-0 transition-transform duration-300 ease-in-out overflow-y-auto",
-          selectedFixture
+          "h-full min-h-0 space-y-2 pb-4 absolute inset-0 transition-transform duration-300 ease-in-out ",
+          isDetailsOpen
             ? "z-0 transform translate-x-full pointer-events-none"
             : "z-10 transform translate-x-0",
         )}
@@ -60,26 +71,34 @@ const MyRightContent: React.FC = () => {
       >
         {/* Featured Match Section - Hidden on mobile */}
         {!isMobile && (
-          <Suspense fallback={<div />}>
-            <MyHomeFeaturedMatchNew
-              selectedDate={selectedDate}
-              maxMatches={12}
-              onMatchCardClick={handleMatchCardClick}
-            />
-          </Suspense>
+          <ErrorBoundary>
+            <Suspense fallback={<div />}>
+              <MyHomeFeaturedMatchNew
+                selectedDate={selectedDate}
+                maxMatches={12}
+                onMatchCardClick={handleMatchCardClick}
+              />
+            </Suspense>
+          </ErrorBoundary>
         )}
 
-        <Suspense fallback={<div />}>
-          <HomeTopScorersList />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<div />}>
+            <HomeTopScorersList />
+          </Suspense>
+        </ErrorBoundary>
 
-        <Suspense fallback={<div />}>
-          <LeagueStandingsFilter />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<div />}>
+            <LeagueStandingsFilter />
+          </Suspense>
+        </ErrorBoundary>
 
-        <Suspense fallback={<div />}>
-          <MyInfo />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<div />}>
+            <MyInfo />
+          </Suspense>
+        </ErrorBoundary>
 
         {/* Popular Leagues & Teams - Show immediately (dynamic data) */}
         <div className="grid grid-cols-2 gap-4">
@@ -88,28 +107,32 @@ const MyRightContent: React.FC = () => {
             <PopularTeamsList />
           </div>
 
-          <Suspense fallback={<div />}>
-            <MyAllLeague onMatchCardClick={handleMatchCardClick} />
-          </Suspense>
+          <ErrorBoundary>
+            <Suspense fallback={<div />}>
+              <MyAllLeague onMatchCardClick={handleMatchCardClick} />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </div>
 
-      {/* Match details overlay - only loaded when needed */}
+      {/* Match details overlay - kept mounted to avoid refetch on reopen */}
       {selectedFixture && (
         <div
           className={cn(
             "absolute inset-0 bg-white dark:bg-gray-900 transition-transform duration-300 ease-in-out",
-            selectedFixture
+            isDetailsOpen
               ? "z-10 transform translate-x-0"
               : "z-0 transform translate-x-full pointer-events-none",
           )}
         >
-          <Suspense fallback={<div />}>
-            <MyMainLayoutRight
-              selectedFixture={selectedFixture}
-              onClose={handleCloseDetails}
-            />
-          </Suspense>
+          <ErrorBoundary>
+            <Suspense fallback={<div />}> 
+              <MyMainLayoutRight
+                selectedFixture={selectedFixture}
+                onClose={handleCloseDetails}
+              />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       )}
     </div>

@@ -67,7 +67,7 @@ const MyAvatarInfo: React.FC<MyAvatarInfoProps> = ({
       console.log(`🔍 [MyAvatarInfo-${componentId}] Loading image for: ${playerName} (ID: ${playerId})`);
       
       // Use the existing sophisticated cache system
-      const imageUrl = await playerImageCache.getPlayerImageWithFallback(playerId, playerName, teamId);
+      const imageUrl = await playerImageCache.getPlayerImageWithFallback(playerId, playerName, teamId, true);
       
       console.log(`✅ [MyAvatarInfo-${componentId}] Got image: ${imageUrl}`);
       return imageUrl || fallbackImageUrl;
