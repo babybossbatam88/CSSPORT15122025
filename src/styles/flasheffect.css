@@ -1,0 +1,210 @@
+/* Flash Effects CSS - Separated from TodaysMatchByCountryNew.css */
+
+/* Flash animation for halftime matches with soft orange only */
+.country-matches-container .match-card-container.halftime-flash {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff !important;
+  /* Solid orange background */
+}
+
+.country-matches-container .match-card-container.halftime-flash::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #ffd9a8;
+  animation: slide-from-both-ends-halftime 5s linear;
+  z-index: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+@keyframes slide-from-both-ends-halftime {
+  0% {
+    transform: scaleX(1);
+    opacity: 0.1;
+  }
+
+  25% {
+    transform: scaleX(0.5);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+}
+
+/* Flash animation for fulltime matches with soft blue only */
+.country-matches-container .match-card-container.fulltime-flash {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff !important;
+}
+
+.country-matches-container .match-card-container.fulltime-flash::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #a5cbfd;
+  animation: slide-from-both-ends-fulltime 5s linear;
+  z-index: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+@keyframes slide-from-both-ends-fulltime {
+  0% {
+    transform: scaleX(1);
+    opacity: 0.1;
+  }
+
+  25% {
+    transform: scaleX(0.5);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+
+}
+
+/* Flash animation for kick-off matches with vibrant yellow only */
+.country-matches-container .match-card-container.kickoff-flash {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff !important;
+}
+
+.country-matches-container .match-card-container.kickoff-flash::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #ffd700;
+  animation: slide-from-both-ends-kickoff 4s linear;
+  z-index: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+@keyframes slide-from-both-ends-kickoff {
+  0% {
+    transform: scaleX(1);
+    opacity: 0.2;
+  }
+
+  25% {
+    transform: scaleX(0.5);
+    opacity: 0.6;
+  }
+
+  50% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+}
+
+/* Flash animation for goal matches with soft green only */
+.country-matches-container .match-card-container.goal-flash {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff !important;
+}
+
+.country-matches-container .match-card-container.goal-flash::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #d6ffd6;
+  animation: slide-from-both-ends-goal 4s linear;
+  z-index: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+@keyframes slide-from-both-ends-goal {
+  0% {
+    transform: scaleX(1);
+    opacity: 0.1;
+  }
+
+  25% {
+    transform: scaleX(0.5);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+}
+
+/* Flash animation for finish matches with purple color */
+.country-matches-container .match-card-container.finish-flash {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff !important;
+}
+
+.country-matches-container .match-card-container.finish-flash::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #e6d6ff;
+  animation: slide-from-both-ends-finish 4s linear;
+  z-index: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+@keyframes slide-from-both-ends-finish {
+  0% {
+    transform: scaleX(1);
+    opacity: 0.2;
+  }
+
+  25% {
+    transform: scaleX(0.5);
+    opacity: 0.6;
+  }
+
+  50% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+
+  25% {
+    transform: scaleX(0.5);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+
+
+}

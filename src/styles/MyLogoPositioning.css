@@ -1,0 +1,913 @@
+/* MyLogoPositioning.css - Team Logo Positioning for Match Cards */
+
+/* Main match card container */
+.match-card-container {
+  background-color: white;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  border-bottom: 1px solid #e5e7eb !important;
+  position: relative;
+  display: flex;
+  overflow: hidden;
+}
+
+.match-card-container:hover {
+  background-color: rgb(249 250 251) !important;
+  /* bg-gray-50 for light mode - matches league header */
+}
+
+/* Dark mode styles for match cards */
+.dark .match-card-container {
+  background-color: rgb(31 41 55) !important;
+  /* bg-gray-800 */
+  border-bottom: 1px solid rgb(55 65 81) !important;
+  /* border-gray-700 */
+}
+
+.dark .match-card-container:hover {
+  background-color: rgb(55 65 81) !important;
+  /* bg-gray-700 for dark mode hover - matches league header */
+ 
+}
+
+/* Ensure all match cards have borders */
+
+/* Star button slide-in effect */
+.match-star-button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2.5rem;
+  transform: translateX(-100%);
+  transition: transform 0.7s ease-in-out;
+  background-color: white;
+  border-right: 1px solid rgb(214 211 209);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+/* Dark mode styles for star button */
+.dark .match-star-button {
+  background-color: rgb(31 41 55) !important;
+  /* bg-gray-800 */
+  border-right: 1px solid rgb(75 85 99) !important;
+  /* border-gray-600 */
+}
+
+.match-card-container:hover .match-star-button {
+  transform: translateX(0);
+}
+
+.match-star-icon {
+  height: 1.25rem;
+  width: 1.25rem;
+  transition: all 0.7s ease;
+  color: rgb(147 197 253);
+}
+
+.match-card-container:hover .match-star-icon {
+  color: rgb(59 130 246);
+}
+
+.match-star-icon.starred {
+  color: rgb(59 130 246);
+  fill: rgb(59 130 246);
+}
+
+/* Three-grid layout container */
+.match-three-grid-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 80px;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Top grid for match status */
+.match-status-top {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 24px;
+  height: 24px;
+  padding: 0.25rem;
+}
+
+/* Main match content container - Grid-based like 365scores */
+.match-content-container {
+  display: grid;
+  grid-template-columns: 1fr 32px 80px 32px 1fr;
+  grid-template-areas: "home-team-name home-team-logo score away-team-logo away-team-name";
+  grid-template-rows: 42px;
+  align-items: center;
+  justify-items: center;
+  align-content: center;
+  width: 100%;
+  padding: 0 8px;
+
+}
+
+/* Bottom grid for penalty results */
+.match-penalty-bottom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 20px;
+
+}
+
+/* Penalty result display */
+.penalty-result-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+}
+
+.penalty-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: #dc2626;
+
+}
+
+.penalty-winner {
+  font-size: 10px;
+  color: #6b7280;
+  text-align: center;
+
+}
+
+/* Dark mode styles for penalty winner text */
+.dark .penalty-winner {
+  color: rgb(173, 173, 174) !important;
+  /* text-gray-200 */
+}
+
+/* Team name containers - Grid areas */
+.home-team-name {
+  grid-area: home-team-name;
+  text-align: right;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13.3px;
+  font-weight: 400;
+  color: #1a1a1a;
+  padding-right: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  justify-self: end;
+  align-self: center;
+}
+
+.away-team-name {
+  grid-area: away-team-name;
+  text-align: left;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13.3px;
+  font-weight: 400;
+  color: #1a1a1a;
+  padding-left: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  justify-self: start;
+  align-self: center;
+}
+
+/* Dark mode styles for team names */
+.dark .home-team-name,
+.dark .away-team-name {
+  color: white !important;
+}
+
+.dark .home-team-name.winner,
+.dark .away-team-name.winner {
+  color: white !important;
+  font-weight: 600;
+}
+
+/* Team logo containers - Grid areas */
+.home-team-logo-container {
+  grid-area: home-team-logo;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  background-color: transparent !important;
+}
+
+.away-team-logo-container {
+  grid-area: away-team-logo;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  background-color: transparent !important;
+}
+
+/* Backward compatibility for existing team-logo-container */
+.team-logo-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  background-color: transparent !important;
+}
+
+/* 3D Glossy Ball Effect for National Team Logos - Base class */
+.flag-circle {
+  position: relative;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.3),
+    0 4px 8px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.1) 100%);
+  transform: translateZ(0);
+  transition: all 0.3s ease;
+}
+
+.flag-circle .team-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  position: relative;
+  z-index: 1;
+  filter: contrast(255%) brightness(68%) saturate(110%) hue-rotate(-10deg);
+}
+
+.flag-circle .gloss {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(55deg,
+      rgba(255, 255, 255, 0.6) 0%,
+      rgba(255, 255, 255, 0.3) 25%,
+      rgba(255, 255, 255, 0.1) 50%,
+      rgba(255, 255, 255, 0.05) 75%,
+      rgba(0, 0, 0, 0.1) 100%);
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: plus-darker;
+}
+
+.flag-circle::before {
+  content: '';
+  position: absolute;
+  top: 10%;
+  left: 15%;
+  width: 30%;
+  height: 30%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.2) 60%, transparent 100%);
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  filter: blur(1px);
+}
+
+/* Size variant for TodayPopularFootballLeaguesNew - smaller flags */
+.flag-circle.popular-leagues-size {
+  width: 34px;
+  height: 34px;
+}
+
+/* Size variant for MyHomeFeaturedMatchNew - larger flags */
+.flag-circle.featured-match-size {
+  width: 64px;
+  height: 64px;
+}
+
+/* Responsive flag circle sizes */
+@media (max-width: 640px) {
+  .flag-circle.popular-leagues-size {
+    width: 28px;
+    height: 28px;
+  }
+
+  .flag-circle.featured-match-size {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* Winning team styles */
+.home-team-name.winner {
+  font-weight: 600;
+}
+
+.away-team-name.winner {
+  font-weight: 600;
+}
+
+.team-logo {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  object-fit: cover;
+  filter: brightness(100%) contrast(105%) saturate(100%) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+  background: none !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.team-logo.national-team {
+  border-radius: 50% !important;
+  object-fit: cover;
+}
+
+/* Score/Time center container - Grid area */
+.match-score-container {
+  grid-area: score;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  position: relative;
+  height: 100%;
+  text-align: center;
+  place-self: center;
+}
+
+/* Score display styles */
+.match-score-display {
+  font-size: calc(1.125rem * 0.924);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: center;
+}
+
+.score-number {
+  color: black;
+}
+
+.score-separator {
+  color: rgb(156 163 175);
+}
+
+/* Match status labels */
+.match-status-label {
+  position: relative;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: transparent;
+  padding: 0.25rem;
+  border-radius: 0rem;
+  transition: background-color 0.2s ease;
+  text-align: center;
+}
+
+.match-card-container:hover .match-status-label {
+  background-color: transparent;
+}
+
+.status-live {
+  color: rgb(220 38 38);
+  animation: pulse 2s infinite;
+}
+
+.status-ended {
+  color: rgb(173, 173, 174);
+}
+
+/* Dark mode styles for match status labels */
+.dark .status-ended {
+  color: rgb(143, 143, 143) !important;
+  /* text-gray-200 */
+}
+
+.status-postponed {
+  color: rgb(220 38 38);
+}
+
+.status-upcoming {
+  color: black;
+}
+
+/* Match time display */
+.match-time-display {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: calc(1.125rem * 0.84);
+  font-weight: 600;
+  color: #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  letter-spacing: -0.02em;
+  text-align: center;
+  width: 100%;
+  place-self: center;
+}
+
+/* Dark mode styles for match time and score */
+.dark .match-time-display {
+  color: white !important;
+}
+
+.dark .score-number {
+  color: white !important;
+}
+
+.dark .score-separator {
+  color: white !important;
+}
+
+.dark .match-score-display {
+  color: white !important;
+}
+
+/* Responsive grid adjustments */
+@media (max-width: 640px) {
+  .match-content-container {
+    grid-template-columns: 1fr 28px 70px 28px 1fr;
+    grid-template-rows: 36px;
+    padding: 0.25rem;
+  }
+
+  .home-team-name,
+  .away-team-name {
+    padding: 0.25rem;
+    font-size: 10px;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+
+  .team-logo {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .match-score-container {
+    width: 70px;
+    padding: 0 0.125rem;
+  }
+
+  .match-score-display {
+    font-size: 0.9rem;
+  }
+
+  .match-time-display {
+    font-size: 0.8rem;
+  }
+}
+
+/* Game card variants for different contexts */
+.match-content-container.scoreboard {
+  grid-template-columns: 1fr 32px auto 32px 1fr;
+  grid-template-rows: 36px;
+}
+
+.match-content-container.with-status {
+  grid-template-areas:
+    "home-team-name home-team-logo score away-team-logo away-team-name";
+  grid-template-rows: 42px;
+}
+
+.match-content-container.compact {
+  grid-template-columns: 1fr 28px 60px 28px 1fr;
+  grid-template-rows: 32px;
+}
+
+.match-content-container.expanded {
+  grid-template-columns: 1fr 36px 100px 36px 1fr;
+  grid-template-rows: 48px;
+}
+
+/* Animation keyframes */
+@keyframes pulse {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Hover effects - removed team logo hover effect */
+
+/* League header styling (if needed) */
+.league-header-container {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background-color: white;
+  border-bottom: 1px solid rgb(229 231 235);
+  padding-bottom: 0.75rem;
+  margin-bottom: 0;
+}
+
+/* Dark mode league header */
+.dark .league-header-container {
+  background-color: rgb(31 41 55) !important;
+  /* bg-gray-800 */
+  border-bottom: 1px solid rgb(55 65 81) !important;
+  /* border-gray-700 */
+  color: white !important;
+}
+
+.league-logo {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+  margin-top: 0.125rem;
+  border-radius: 50%;
+  background-color: transparent;
+}
+
+.league-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.league-name {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13.3px;
+  font-weight: 600;
+  color: rgb(31 41 55);
+}
+
+.league-country {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13.3px;
+  color: rgb(75 85 99);
+}
+
+.league-badge {
+  font-size: 0.75rem;
+  background-color: rgb(219 234 254);
+  color: rgb(29 78 216);
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  margin-left: auto;
+}
+
+/* Disable hover effect when star button is being interacted with */
+.match-card-container.disable-hover {
+  background-color: white !important;
+  pointer-events: none !important;
+}
+
+.match-card-container.disable-hover:hover {
+  background-color: white !important;
+}
+
+.match-card-container.disable-hover .match-star-button {
+  pointer-events: auto !important;
+}
+
+/* Dark mode styles for disable-hover */
+.dark .match-card-container.disable-hover {
+  background-color: rgb(31 41 55) !important;
+}
+
+.dark .match-card-container.disable-hover:hover {
+  background-color: rgb(31 41 55) !important;
+  /* bg-gray-800 */
+}
+
+
+
+/* Status label hover effects to match card background */
+.country-matches-container .match-card-container:hover .match-status-label {
+  background-color: transparent !important;
+}
+
+.country-matches-container .match-card-container.disable-hover .match-status-label {
+  background-color: transparent !important;
+}
+
+/* Selected match styling - maintains background color */
+.match-card-container.selected-match {
+  background-color: rgb(243 244 246) !important;
+  /* bg-gray-100 */
+}
+
+  /* Selected match state */
+  .dark .match-card-container.selected-match {
+    background-color: rgb(55 65 81) !important;
+
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.15) !important;
+}
+
+
+.match-card-container {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Flash effect animations */
+.halftime-flash {
+  animation: halftimeFlash 2s ease-in-out;
+}
+
+@keyframes halftimeFlash {
+  0%, 100% {
+    background-color: inherit;
+  }
+  50% {
+    background-color: rgba(59, 130, 246, 0.1);
+  }
+}
+
+/* Collapse and expand animations for league sections */
+.league-section {
+  transition: all 0.3s ease-in-out;
+  overflow: hidden;
+}
+
+.league-section.collapsed {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.league-section.expanded {
+  max-height: 2000px;
+  /* Large enough to accommodate content */
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Country header collapse/expand button animation */
+.country-header-button {
+  transition: all 0.2s ease-in-out;
+}
+
+.country-header-button.expanded {
+  background-color: rgb(243 244 246);
+  border-bottom: 2px solid rgb(59 130 246);
+}
+
+/* Chevron icon rotation animation */
+.chevron-icon {
+  transition: transform 0.3s ease-in-out;
+}
+
+.chevron-icon.rotated {
+  transform: rotate(180deg);
+}
+
+/* League content slide animation */
+.league-content {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-origin: top;
+}
+
+.league-content.collapsed {
+  transform: scaleY(0);
+  opacity: 0;
+}
+
+.league-content.expanded {
+  transform: scaleY(1);
+  opacity: 1;
+}
+
+/* Smooth height transition for country sections */
+.country-section {
+  transition: max-height 0.4s ease-in-out, padding 0.3s ease-in-out;
+  overflow: hidden;
+}
+
+.country-section.collapsed {
+  max-height: 60px;
+  /* Height of just the header */
+  padding-bottom: 0;
+}
+
+.country-section.expanded {
+  max-height: none;
+  padding-bottom: 0;
+}
+
+/* CardContent wrapper for matches */
+.league-matches-container {
+  overflow: hidden;
+  transition: all 0.3s ease-in-out;
+}
+
+/* Ensure proper spacing for match cards within CardContent */
+.match-cards-wrapper {
+  display: flex;
+  flex-direction: column;
+
+  /* 16px spacing between match cards */
+}
+
+.match-cards-wrapper>.match-card-container {
+  border-bottom: none;
+  /* Remove individual borders since we have spacing */
+}
+
+/* Add 16px spacing between league cards */
+.league-card-spacing {
+  margin-bottom: 16px;
+}
+
+.league-card-spacing:last-child {
+  margin-bottom: 0;
+}
+
+/* Keyframe animations for league expand/collapse */
+@keyframes slideDown {
+  from {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    max-height: 1000px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    max-height: 1000px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* League header hover effects */
+.league-header-button {
+  transition: all 0.2s ease-in-out;
+}
+
+.league-header-button:hover {
+  background-color: rgb(249 250 251);
+  transform: translateX(2px);
+}
+
+/* Country header button styles */
+.country-header-button {
+  position: relative;
+  overflow: hidden;
+  transition: background-color 0.3s ease;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: calc(14.7px * 0.95);
+}
+
+.country-header-button:hover {
+  background-color: #f9fafb;
+}
+
+
+/* 365scores-inspired match card variants */
+.game-card {
+  width: 100%;
+  height: 100%;
+  padding: 0 2px;
+  position: relative;
+  box-sizing: border-box;
+  cursor: auto;
+  display: grid;
+  grid-template-columns: 1fr 32px 80px 32px 1fr;
+  grid-template-areas:
+    "home-competitor-name home-competitor-logo score away-competitor-logo away-competitor-name";
+  grid-template-rows: 42px;
+  place-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+/* Match card container cursor styles */
+.match-card-container {
+  cursor: pointer !important;
+  transition: background-color 0.2s ease;
+  position: relative;
+}
+
+.match-card-container:hover {
+  background-color: rgb(170, 167, 167, 0.02);
+}
+
+.match-card-container:active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.game-card.scoreboard {
+  grid-template-columns: 1fr 32px auto 32px 1fr;
+  grid-template-rows: 36px;
+}
+
+.game-card.full-scoreboard {
+  grid-template-columns: 1fr 32px auto 32px 1fr;
+  grid-template-rows: 46px;
+}
+
+.game-card.with-game-score {
+  grid-template-areas:
+    "home-competitor-name home-competitor-logo score away-competitor-logo away-competitor-name";
+  grid-template-rows: 34px;
+}
+
+.game-card.compact {
+  grid-template-columns: 1fr 28px 60px 28px 1fr;
+  grid-template-rows: 32px;
+  font-size: 10px;
+}
+
+/* Grid area assignments for team elements */
+.home-competitor-name {
+  grid-area: home-competitor-name;
+  text-align: right;
+  padding-right: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.away-competitor-name {
+  grid-area: away-competitor-name;
+  text-align: left;
+  padding-left: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-competitor-logo {
+  grid-area: home-competitor-logo;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.away-competitor-logo {
+  grid-area: away-competitor-logo;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.score-area {
+  grid-area: score;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+/* Selected match state */
+.match-card-container.selected-match {
+  background-color: #f3f4f6 !important;
+}
+
+/* Ensure hover effect works correctly in both light and dark modes */
+.country-matches-container .match-card-container:hover:not(.disable-hover) {
+  background-color: rgb(243 244 246) !important; /* gray-100 */
+}
+
+/* Dark mode hover for country matches container */
+.dark .country-matches-container .match-card-container:hover:not(.disable-hover) {
+  background-color: rgb(55 65 81) !important; /* gray-700 */
+}
+
+/* Additional dark mode hover overrides to ensure proper styling */
+.dark .match-card-container:hover {
+  background-color: rgb(55 65 81) !important; /* bg-gray-700 for dark mode hover */
+}
+
+/* Ensure country matches container dark mode hover takes priority */
+.dark .country-matches-container .match-card-container:hover {
+  background-color: rgb(55 65 81) !important; /* gray-700 */
+
+}

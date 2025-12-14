@@ -1,0 +1,796 @@
+/* Custom pulse animation - only opacity change, no shrinking/expanding */
+@keyframes custom-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.custom-pulse {
+  animation: custom-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+
+/* Dedicated CSS for TodaysMatchByCountryNew component */
+
+.country-matches-container .match-card-container {
+  background-color: white;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  border-bottom: 1px solid rgb(243 244 246);
+  position: relative;
+  display: flex;
+  overflow: hidden;
+}
+
+/* Three-grid layout container - EXACTLY like MyLogoPositioning */
+.country-matches-container .match-three-grid-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 80px;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Top grid for match status - EXACTLY like MyLogoPositioning */
+.country-matches-container .match-status-top {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 24px;
+  height: 24px;
+  padding: 0.25rem;
+}
+
+/* Main match content container - Grid-based like MyLogoPositioning */
+.country-matches-container .match-content-container {
+  display: grid;
+  grid-template-columns: 1fr 32px 80px 32px 1fr;
+  grid-template-areas: "home-team-name home-team-logo score away-team-logo away-team-name";
+  grid-template-rows: 42px;
+  align-items: center;
+  justify-items: center;
+  align-content: center;
+  width: 100%;
+  padding: 0 8px;
+}
+
+/* Bottom grid for penalty results - EXACTLY like MyLogoPositioning */
+.country-matches-container .match-penalty-bottom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 20px;
+}
+
+/* Penalty result display - EXACTLY like MyLogoPositioning */
+.country-matches-container .penalty-result-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.country-matches-container .penalty-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: #dc2626;
+}
+
+.country-matches-container .penalty-winner {
+  font-size: 10px;
+  color: #6b7280;
+  text-align: center;
+}
+
+.country-matches-container .match-card-container:hover {
+  background-color: rgb(243 244 246);
+}
+
+.country-matches-container .match-card-container:last-child {
+  border-bottom: none;
+}
+
+/* Star button slide-in effect */
+.country-matches-container .match-star-button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2.5rem;
+  transform: translateX(-100%);
+  transition: transform 0.7s ease-in-out;
+  background-color: white;
+  border-right: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.country-matches-container .match-card-container:hover .match-star-button {
+  transform: translateX(0);
+}
+
+.country-matches-container .match-star-icon {
+  height: 1.25rem;
+  width: 1.25rem;
+  transition: all 0.7s ease;
+  color: rgb(147 197 253);
+}
+
+.country-matches-container .match-card-container:hover .match-star-icon {
+  color: rgb(59 130 246);
+}
+
+.country-matches-container .match-star-icon.starred {
+  color: rgb(59 130 246);
+  fill: rgb(59 130 246);
+}
+
+/* Three-grid layout container - EXACTLY like TodayPopularFootballLeaguesNew */
+.country-matches-container .match-three-grid-container {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "status"
+    "content"
+    "penalty";
+  min-height: 50px;
+  width: 100%;
+}
+
+/* Top grid for status - EXACTLY like TodayPopularFootballLeaguesNew */
+.country-matches-container .match-status-top {
+  grid-area: status;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 20px;
+}
+
+/* Middle grid for main content - EXACTLY like TodayPopularFootballLeaguesNew */
+.country-matches-container .match-content-container {
+  grid-area: content;
+  display: grid;
+  grid-template-columns: 1fr 32px 80px 32px 1fr;
+  grid-template-areas: "home-team-name home-team-logo score away-team-logo away-team-name";
+  grid-template-rows: 42px;
+  align-items: center;
+  justify-items: center;
+  align-content: center;
+  width: 100%;
+  padding: 8px 8px 0 8px;
+}
+
+/* Bottom grid for penalty results */
+.country-matches-container .match-penalty-bottom {
+  grid-area: penalty;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 20px;
+  padding-bottom: 4px;
+}
+
+/* Team name containers - Grid areas - EXACTLY like MyLogoPositioning */
+.country-matches-container .home-team-name {
+  grid-area: home-team-name;
+  text-align: right;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13.3px;
+  font-weight: 400;
+  color: #1a1a1a;
+  padding-right: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  justify-self: end;
+  align-self: center;
+}
+
+.country-matches-container .away-team-name {
+  grid-area: away-team-name;
+  text-align: left;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13.3px;
+  font-weight: 400;
+  color: #1a1a1a;
+  padding-left: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  justify-self: start;
+  align-self: center;
+}
+
+/* Team logo containers - Grid areas - EXACTLY like TodayPopularFootballLeaguesNew */
+.country-matches-container .home-team-logo-container {
+  grid-area: home-team-logo;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  background-color: transparent !important;
+}
+
+.country-matches-container .away-team-logo-container {
+  grid-area: away-team-logo;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  background-color: transparent !important;
+}
+
+.country-matches-container .team-logo-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  background-color: transparent !important;
+}
+
+/* Score/Time center container - Grid area - EXACTLY like MyLogoPositioning */
+.country-matches-container .match-score-container {
+  grid-area: score;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  position: relative;
+  height: 100%;
+  text-align: center;
+  place-self: center;
+}
+
+/* Score display styles - EXACTLY like MyLogoPositioning */
+.country-matches-container .match-score-display {
+  font-size: calc(1.125rem * 0.924);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: center;
+}
+
+.country-matches-container .score-number {
+  color: black;
+}
+
+.country-matches-container .score-separator {
+  color: rgb(156 163 175);
+}
+
+/* Match time display - EXACTLY like MyLogoPositioning */
+.country-matches-container .match-time-display {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: calc(1.125rem * 0.84);
+  font-weight: 600;
+  color: #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  letter-spacing: -0.02em;
+  text-align: center;
+  width: 100%;
+  place-self: center;
+}
+
+/* Match score and time display */
+.country-matches-container .match-score-container {
+  grid-area: score;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  text-align: center;
+}
+
+.country-matches-container .match-score-display {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1a1a1a;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.country-matches-container .score-number {
+  font-family: 'Mont', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.country-matches-container .score-separator {
+  font-family: 'Mont', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 400;
+}
+
+.country-matches-container .match-time-display {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #1a1a1a;
+  font-family: 'Mont', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* Match status labels */
+.country-matches-container .match-status-label {
+  position: relative;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: transparent;
+  padding: 0.25rem;
+  border-radius: 0rem;
+  transition: background-color 0.2s ease;
+  text-align: center;
+}
+
+.country-matches-container .match-card-container:hover .match-status-label {
+  background-color: transparent;
+}
+
+.country-matches-container .status-live-elapsed {
+  color: rgb(220 38 38);
+  animation: truePulse 2s infinite ease-in-out;
+}
+
+.country-matches-container .status-halftime {
+  color: rgb(220 38 38);
+  animation: truePulse 2s infinite ease-in-out;
+  transform: none !important;
+  transform-origin: center !important;
+}
+
+.country-matches-container .status-ended {
+  color: rgb(75 85 99);
+}
+
+.country-matches-container .status-postponed {
+  color: rgb(220 38 38);
+}
+
+.country-matches-container .status-upcoming {
+  color: black;
+}
+
+/* Winning team styles */
+.country-matches-container .home-team-name.winner {
+  font-weight: 600;
+}
+
+.country-matches-container .away-team-name.winner {
+  font-weight: 600;
+}
+
+/* Team logos - EXACTLY like MyLogoPositioning */
+.country-matches-container .team-logo {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  object-fit: cover;
+  filter: brightness(100%) contrast(105%) saturate(100%) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+  background: none !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.country-matches-container .team-logo.national-team {
+  border-radius: 50% !important;
+  object-fit: cover;
+}
+/* Country Grouping Flag Container - Dedicated styling for country headers */
+.country-matches-container .country-group-flag-header {
+  width: 20px !important;
+  height: 20px !important;
+  flex-shrink: 0;
+}
+
+.country-matches-container .country-flag-circle {
+  width: 24px !important;
+  height: 24px !important;
+  position: relative;
+  left: 0 !important;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow:
+    0 6px 12px rgba(0, 0, 0, 0.25),
+    0 3px 6px rgba(0, 0, 0, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.1) 100%);
+  transform: translateZ(0);
+  transition: all 0.3s ease;
+}
+
+.country-matches-container .country-flag-circle img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  position: relative;
+  z-index: 1;
+  filter: contrast(255%) brightness(68%) saturate(110%) hue-rotate(-10deg);
+}
+
+.country-matches-container .country-flag-circle .gloss {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(55deg,
+      rgba(255, 255, 255, 0.6) 0%,
+      rgba(255, 255, 255, 0.3) 25%,
+      rgba(255, 255, 255, 0.1) 50%,
+      rgba(255, 255, 255, 0.05) 75%,
+      rgba(0, 0, 0, 0.1) 100%);
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: plus-darker;
+}
+
+.country-matches-container .country-flag-circle::before {
+  content: '';
+  position: absolute;
+  top: 10%;
+  left: 15%;
+  width: 30%;
+  height: 30%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.2) 60%, transparent 100%);
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  filter: blur(1px);
+}
+
+/* Flag positioning - EXACTLY like MyLogoPositioning */
+/* 3D Glossy Ball Effect for National Team Logos - EXACTLY like MyLogoPositioning */
+.country-matches-container .flag-circle {
+  width: 34px !important;
+  height: 34px !important;
+  position: relative;
+  left: 0 !important;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.3),
+    0 4px 8px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(0, 0, 0, 0.1) 100%);
+  transform: translateZ(0);
+  transition: all 0.3s ease;
+}
+
+.country-matches-container .flag-circle img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  position: relative;
+  z-index: 1;
+  filter: contrast(255%) brightness(68%) saturate(110%) hue-rotate(-10deg);
+}
+
+.country-matches-container .flag-circle .gloss {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(55deg,
+      rgba(255, 255, 255, 0.6) 0%,
+      rgba(255, 255, 255, 0.3) 25%,
+      rgba(255, 255, 255, 0.1) 50%,
+      rgba(255, 255, 255, 0.05) 75%,
+      rgba(0, 0, 0, 0.1) 100%);
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: plus-darker;
+}
+
+.country-matches-container .flag-circle::before {
+  content: '';
+  position: absolute;
+  top: 10%;
+  left: 15%;
+  width: 30%;
+  height: 30%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.2) 60%, transparent 100%);
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  filter: blur(1px);
+}
+
+/* Responsive adjustments - EXACTLY like MyLogoPositioning */
+@media (max-width: 640px) {
+  .country-matches-container .match-content-container {
+    grid-template-columns: 1fr 28px 70px 28px 1fr;
+    grid-template-rows: 36px;
+    padding: 0.25rem;
+  }
+
+  .country-matches-container .home-team-name,
+  .country-matches-container .away-team-name {
+    padding: 0.25rem;
+    font-size: 10px;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+
+  .country-matches-container .team-logo {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .country-matches-container .country-flag-circle {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .country-matches-container .country-group-flag-header {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .country-matches-container .match-score-container {
+    width: 70px;
+    padding: 0 0.125rem;
+  }
+
+  .country-matches-container .match-score-display {
+    font-size: 0.9rem;
+  }
+
+  .country-matches-container .match-time-display {
+    font-size: 0.8rem;
+  }
+}
+
+/* Animation for live matches */
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+}
+
+@keyframes truePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+}
+
+
+
+/* Simplified expand/collapse without complex animations to prevent flickering */
+.country-matches-container .league-content {
+  overflow: hidden;
+  transition: max-height 0.2s ease-out, opacity 0.2s ease-out;
+  will-change: auto;
+}
+
+.country-matches-container .league-content.collapsed {
+  max-height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.country-matches-container .league-content.expanded {
+  max-height: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Stable league matches container - prevents layout shifts */
+.country-matches-container .league-matches-container {
+  overflow: hidden;
+  transition: none;
+  will-change: auto;
+}
+
+/* Smooth chevron icon rotation without affecting layout */
+.country-matches-container .chevron-icon {
+  transition: transform 0.2s ease-out;
+  will-change: transform;
+}
+
+.country-matches-container .chevron-icon.rotated {
+  transform: rotate(180deg);
+}
+
+/* Prevent layout shifts during animations */
+.country-matches-container .league-content,
+.country-matches-container .league-matches-container {
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Stable positioning for expanded content */
+.country-matches-container .league-content.expanded {
+  position: relative;
+  z-index: 1;
+}
+
+/* Prevent flickering during state transitions */
+.country-matches-container .match-card-container {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* Penalty result display styles - EXACTLY like TodayPopularFootballLeaguesNew */
+.country-matches-container .penalty-result-display {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  font-size: 0.75rem;
+  color: rgb(107 114 128);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.country-matches-container .penalty-winner {
+  background-color: rgb(243 244 246);
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  color: rgb(55 65 81);
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+}
+
+.country-matches-container .match-card-container:hover .penalty-winner {
+  background-color: rgb(229 231 235);
+}
+
+/* Disable hover effect when star button is being interacted with */
+.country-matches-container .match-card-container.disable-hover {
+  background-color: white !important;
+}
+
+.country-matches-container .match-card-container.disable-hover:hover {
+  background-color: white !important;
+}
+
+/* Hide match button - positioned next to star button */
+.country-matches-container .match-hide-button {
+  position: absolute;
+  top: 8px;
+  right: 40px; /* Next to star button */
+  width: 24px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #e5e7eb;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.2s ease;
+  z-index: 10;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.country-matches-container .match-hide-button:hover {
+  background: #ef4444;
+  color: white;
+  border-color: #dc2626;
+  transform: scale(1.1);
+}
+
+.country-matches-container .match-card-container:hover .match-hide-button {
+  display: none;
+}
+
+.country-matches-container .match-hide-icon {
+  font-weight: bold;
+  line-height: 1;
+}
+
+/* Dark mode styles for hide button */
+.dark .country-matches-container .match-hide-button {
+  background: rgba(55, 65, 81, 0.95);
+  border-color: rgb(75 85 99);
+  color: rgb(156 163 175);
+}
+
+.dark .country-matches-container .match-hide-button:hover {
+  background: #ef4444;
+  color: white;
+  border-color: #dc2626;
+}
+
+/* Ensure hover effect works correctly in both light and dark modes */
+.country-matches-container .match-card-container:hover:not(.disable-hover) {
+  background-color: rgb(243 244 246) !important; /* gray-100 */
+}
+
+/* Status label hover effects to match card background */
+.country-matches-container .match-card-container:hover .match-status-label {
+  background-color: transparent !important;
+}
+
+.country-matches-container .match-card-container.disable-hover .match-status-label {
+  background-color: transparent !important;
+}
+
+/* Dark mode hover for country matches container */
+.dark .country-matches-container .match-card-container:hover:not(.disable-hover) {
+  background-color: rgb(55 65 81) !important; /* gray-700 */
+}
+
+/* Dark mode styles for TodaysMatchByCountryNew */
+.dark .country-matches-container {
+  background-color: rgb(31 41 55) !important; /* bg-gray-800 */
+  color: white;
+}
+
+/* Dark mode match card container */
+.dark .country-matches-container .match-card-container {
+  background-color: rgb(31 41 55) !important; /* bg-gray-800 */
+  border-bottom: 1px solid rgb(55 65 81) !important; /* border-gray-700 */
+}
+
+/* Dark mode country header button */
+.dark .country-matches-container .country-header-button {
+  background-color: rgb(31 41 55) !important; /* bg-gray-800 */
+  color: white !important;
+}
+
+.dark .country-matches-container .country-header-button:hover {
+  background-color: rgb(55 65 81) !important; /* bg-gray-700 */
+}
+
+/* Dark mode league content */
+.dark .country-matches-container .league-content {
+  background-color: rgb(17 24 39) !important; /* bg-gray-900 */
+}
+
+/* Dark mode star button */
+.dark .country-matches-container .match-star-button {
+  background-color: rgb(31 41 55) !important; /* bg-gray-800 */
+  border-right: 1px solid rgb(55 65 81) !important; /* border-gray-700 */
+}
+
+/* Dark mode status labels */
+.dark .country-matches-container .status-upcoming {
+  color: white !important;
+}
+
+.dark .country-matches-container .status-ended {
+  color: rgb(156 163 175) !important; /* text-gray-400 */
+}
