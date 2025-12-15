@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CacheManager } from '@/lib/cachingHelper';
+import { clearPersistentLogos } from '@/lib/logoPersistentCache';
+import { clearAllLogoCaches } from '@/lib/logoCache';
 import { Database, RefreshCw, Clock, Activity } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -80,6 +82,12 @@ const CacheMonitor: React.FC = () => {
     }
   };
 
+  const clearLogoCaches = async () => {
+    await clearPersistentLogos();
+    clearAllLogoCaches();
+    try { await fetch('/api/cache/clear', { method: 'POST' }); } catch {}
+  };
+
   if (!isVisible) {
     return null;
   }
@@ -112,6 +120,14 @@ const CacheMonitor: React.FC = () => {
                 className="h-6 w-6 p-0 text-red-500"
               >
                 🗑️
+              </Button>
+              <Button
+                onClick={clearLogoCaches}
+                variant="ghost"
+                size="sm"
+                className="h-6 w-6 p-0"
+              >
+                🚿
               </Button>
               <Button
                 onClick={() => setIsVisible(false)}

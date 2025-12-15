@@ -18,6 +18,7 @@ import LanguageToast from "./components/common/LanguageToast";
 import { BrowserRouter } from "react-router-dom"; // Import BrowserRouter
 import "./lib/eventEmitterUtils"; // Initialize EventEmitter limits
 import { clearAllLogoCaches } from './lib/logoCache';
+import { prefetchPopularLogos } from './lib/backgroundCache';
 import { usePagePreload } from './hooks/usePagePreload';
 
 // Preload critical pages
@@ -151,7 +152,6 @@ function App() {
       
       // Delay cache operations to prevent initial blocking
       setTimeout(() => {
-        clearAllLogoCaches();
         console.log('🚀 Performance monitoring started (deferred)');
       }, 1000);
 
@@ -159,6 +159,7 @@ function App() {
       if (typeof window !== 'undefined') {
         requestIdleCallback(() => {
           preloadData();
+          prefetchPopularLogos();
         }, { timeout: 5000 }); // Increased timeout
       }
     };

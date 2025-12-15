@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState, uiActions } from '@/lib/store';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -64,19 +65,7 @@ const LeagueFilter = () => {
     }
   }, [selectedLeague, dispatch]);
 
-  // Get the abbreviated name for mobile displays
-  const getAbbreviatedName = (name: string) => {
-    switch(name) {
-      case 'Champions League': return 'UCL';
-      case 'Europa League': return 'UEL';
-      case 'Premier League': return 'EPL';
-      case 'La Liga': return 'La Liga';
-      case 'Bundesliga': return 'BundesLiga';
-      case 'Serie A': return 'Serie A';
-      case 'Nations League': return 'UNL';
-      default: return name.substring(0, 3);
-    }
-  };
+  const { abbreviateLeagueName } = useLanguage();
 
   // Visible leagues based on current navigation state
   const visibleLeagues = POPULAR_LEAGUES.slice(visibleStart, visibleStart + visibleCount);
@@ -125,7 +114,7 @@ const LeagueFilter = () => {
                   <Filter className="h-4 w-4" />
                 )}
                 <span className="truncate">
-                  {getAbbreviatedName(league.name)}
+                  {abbreviateLeagueName(league.name)}
                 </span>
               </TabsTrigger>
             ))}

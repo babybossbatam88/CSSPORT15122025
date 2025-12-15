@@ -157,7 +157,7 @@ export const CachePreloader = {
       await queryClient.prefetchQuery({
         queryKey,
         queryFn: async () => {
-          const response = await fetch(`/api/fixtures/date/${today}?all=true`);
+          const response = await apiRequest("GET", `/api/fixtures/date/${today}`, { params: { all: true }, timeoutMs: 8000 } as any);
           return response.json();
         },
         staleTime: 30 * 60 * 1000,
@@ -177,7 +177,7 @@ export const CachePreloader = {
         await queryClient.prefetchQuery({
           queryKey,
           queryFn: async () => {
-            const response = await fetch(`/api/leagues/${leagueId}`);
+            const response = await apiRequest("GET", `/api/leagues/${leagueId}`, { timeoutMs: 10000 } as any);
             return response.json();
           },
           staleTime: 60 * 60 * 1000, // 1 hour for league data
@@ -194,7 +194,7 @@ export const CachePreloader = {
     await queryClient.prefetchQuery({
       queryKey,
       queryFn: async () => {
-        const response = await fetch('/api/fixtures/live');
+        const response = await apiRequest("GET", '/api/fixtures/live', { timeoutMs: 8000 } as any);
         return response.json();
       },
       staleTime: 30 * 1000, // 30 seconds for live data
@@ -203,15 +203,6 @@ export const CachePreloader = {
 };
 
 // API request wrapper with caching
-export const apiRequest = async (method: string, url: string, options: RequestInit = {}) => {
-  return fetch(url, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    ...options,
-  });
-};
+export { apiRequest } from "./queryClient";
 
 export default useCachedQuery;

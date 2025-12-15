@@ -5,6 +5,7 @@ import {
   findWorkingLogoUrl,
   generateLogoSources,
 } from "./MyAPIFallback";
+import { apiRequest } from "./queryClient";
 
 export { countryCodeMap };
 
@@ -1372,7 +1373,7 @@ export async function fetchSportsRadarFlag(
   country: string,
 ): Promise<string | null> {
   try {
-    const response = await fetch(`/api/flags/${encodeURIComponent(country)}`);
+    const response = await apiRequest("GET", `/api/flags/${encodeURIComponent(country)}`, { timeoutMs: 5000 } as any);
     const data = await response.json();
 
     if (data.success && data.flagUrl) {
@@ -2762,12 +2763,7 @@ export const getFlagUrl = async (country: string): Promise<string> => {
 
   try {
     // Try our API endpoint first (which uses SportsRadar)
-    const response = await fetch(
-      `/api/flags/${encodeURIComponent(normalizedCountry)}`,
-      {
-        signal: AbortSignal.timeout(5000),
-      },
-    );
+    const response = await apiRequest("GET", `/api/flags/${encodeURIComponent(normalizedCountry)}`, { timeoutMs: 5000 } as any);
 
     if (response.ok) {
       const data = await response.json();

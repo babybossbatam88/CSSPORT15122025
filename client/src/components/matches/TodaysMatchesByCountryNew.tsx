@@ -16,8 +16,7 @@ import { format, parseISO, isValid, differenceInHours } from "date-fns";
 import { safeSubstring } from "@/lib/dateUtilsUpdated";
 import { shouldExcludeMatchByCountry } from "@/lib/MyMatchByCountryNewExclusion";
 import { isToday, isYesterday, isTomorrow } from "@/lib/dateUtilsUpdated";
-import { useDispatch, useSelector } from "react-redux";
-import { RootState, fixturesActions, selectFixturesByDate } from "@/lib/store";
+import { useDispatch } from "react-redux";
 import {
   formatYYYYMMDD,
   getCurrentUTCDateString,
@@ -383,7 +382,6 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
   // Enhanced caching strategy with immediate cache serving
   const { fixtures: providerFixtures, isLoading: providerLoading, error: providerError, refetchDate } = useCentralData();
   const fixtures = providerFixtures || [];
-  const [extraFixtures, setExtraFixtures] = useState<any[]>([]);
   const isLoading = !!providerLoading;
   const isFetching = false;
   const isPreviousData = false;
@@ -397,47 +395,15 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
     // Removed logging for better performance
   }, [fixtures?.length, selectedDate]);
 
-  // Ensure Friendlies leagues are present by augmenting from batch endpoint when missing
-  useEffect(() => {
-    const ensureFriendlies = async () => {
-      try {
-        if (!selectedDate) return;
-        const haveFriendlies = fixtures.some((f: any) => f?.league?.id === 10);
-        const haveClubFriendlies = fixtures.some((f: any) => f?.league?.id === 667);
-        if (haveFriendlies && haveClubFriendlies) {
-          setExtraFixtures([]);
-          return;
-        }
-
-        const missingIds: number[] = [];
-        if (!haveFriendlies) missingIds.push(10);
-        if (!haveClubFriendlies) missingIds.push(667);
-        if (missingIds.length === 0) return;
-
-        const resp = await apiRequest("POST", "/api/leagues/batch/fixtures", {
-          leagueIds: missingIds,
-          date: selectedDate,
-        });
-
-        const extras = Array.isArray(resp) ? resp : (resp?.fixtures || []);
-        setExtraFixtures(extras || []);
-      } catch {
-        setExtraFixtures([]);
-      }
-    };
-    ensureFriendlies();
-  }, [selectedDate, fixtures]);
+  // Provider-only: no Friendlies augmentation or store merge
 
   const combinedFixtures = useMemo(() => {
     const map = new Map<number, any>();
     fixtures.forEach((f: any) => {
       if (f?.fixture?.id) map.set(f.fixture.id, f);
     });
-    extraFixtures.forEach((f: any) => {
-      if (f?.fixture?.id) map.set(f.fixture.id, f);
-    });
     return Array.from(map.values());
-  }, [fixtures, extraFixtures]);
+  }, [fixtures]);
 
   // Progressive rendering state - process countries incrementally
   const [processedCountryData, setProcessedCountryData] = useState<Record<string, any>>({});
@@ -466,7 +432,8 @@ const TodaysMatchesByCountryNew: React.FC<TodaysMatchesByCountryNewProps> = ({
 
       const relevantFixtures = combinedFixtures.filter(fixture => {
         if (!(fixture?.fixture?.id && fixture.teams && fixture.league)) return false;
-        return isFixtureOnClientDate(fixture.fixture.date, selectedDate);
+        const localDateStr = format(new Date(fixture.fixture.date), "yyyy-MM-dd");
+        return localDateStr === selectedDate;
       });
 
       const resolveCountryForFixture = (fixture: any): string => {

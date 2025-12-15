@@ -2,6 +2,7 @@ import { logLogo } from './centralizedDebugCache';
 import { getCachedTeamLogo } from './MyAPIFallback';
 import { getCountryFlagWithFallbackSync } from './flagUtils';
 import { isNationalTeam } from './teamLogoSources';
+import { CACHE_DURATIONS } from './cacheConfig';
 
 export interface LogoRequest {
   type: 'team' | 'flag' | 'league';
@@ -23,7 +24,11 @@ export interface LogoResponse {
 
 class EnhancedLogoManager {
   private logoCache: Map<string, { url: string; timestamp: number; fallbackUsed: boolean }> = new Map();
-  private readonly cacheDuration = 0; // Force immediate expiry to refetch data
+  private readonly TTL = {
+    team: CACHE_DURATIONS.TWELVE_HOURS,
+    flag: CACHE_DURATIONS.TWENTY_FOUR_HOURS,
+    league: CACHE_DURATIONS.TWENTY_FOUR_HOURS,
+  } as const;
 
   async getTeamLogo(
     componentName: string,
@@ -38,7 +43,7 @@ class EnhancedLogoManager {
       const cached = this.logoCache.get(cacheKey);
       const now = Date.now();
 
-      if (cached && (now - cached.timestamp) < this.cacheDuration) {
+      if (cached && (now - cached.timestamp) < this.TTL.team) {
         const loadTime = Date.now() - startTime;
 
         logLogo(componentName, {
@@ -142,7 +147,7 @@ class EnhancedLogoManager {
       const cached = this.logoCache.get(cacheKey);
       const now = Date.now();
 
-      if (cached && (now - cached.timestamp) < this.cacheDuration) {
+      if (cached && (now - cached.timestamp) < this.TTL.flag) {
         const loadTime = Date.now() - startTime;
 
         logLogo(componentName, {
@@ -255,7 +260,7 @@ class EnhancedLogoManager {
       const cached = this.logoCache.get(cacheKey);
       const now = Date.now();
 
-      if (cached && (now - cached.timestamp) < this.cacheDuration) {
+      if (cached && (now - cached.timestamp) < this.TTL.league) {
         const loadTime = Date.now() - startTime;
 
         logLogo(componentName, {

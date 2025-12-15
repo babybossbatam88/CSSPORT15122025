@@ -48,6 +48,8 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
   const { toast } = useToast();
   const dispatch = useDispatch();
   const [activeHover, setActiveHover] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const { isMobile, isTablet, isPortrait } = useDeviceInfo();
   useMobileViewport();
 
@@ -106,6 +108,8 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
       title: "Language Changed",
       description: `Language switched to ${getLanguageDisplayName(languageCode)}`,
     });
+    setLanguageOpen(false);
+    setSettingsOpen(false);
   };
 
   const getPathWithoutLanguage = (): string => {
@@ -233,7 +237,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
             <Search className={cn(isMobile ? "h-3 w-3" : "h-4 w-4")} />
           </div>
 
-          <DropdownMenu>
+          <DropdownMenu open={settingsOpen} onOpenChange={setSettingsOpen}>
             <DropdownMenuTrigger asChild>
               <div
                 className={cn(
@@ -258,7 +262,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                   isMobile ? "px-4 py-2 text-sm" : "text-sm",
                 )}
               >
-                NOTIFICATIONS
+                {t("notifications")}
               </DropdownMenuLabel>
 
               <DropdownMenuItem
@@ -267,9 +271,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                   isMobile ? "min-h-[48px] px-4 py-3" : "px-3 py-2",
                 )}
               >
-                <span className={cn(isMobile ? "text-base" : "text-sm")}>
-                  Enable all Notifications
-                </span>
+                <span className={cn(isMobile ? "text-base" : "text-sm")}>{t("enable_all_notifications")}</span>
                 <Switch
                   checked={notificationsEnabled}
                   onCheckedChange={setNotificationsEnabled}
@@ -285,7 +287,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                   isMobile ? "px-4 py-2 text-sm" : "text-sm",
                 )}
               >
-                THEMES
+                {t("themes")}
               </DropdownMenuLabel>
 
               <DropdownMenuItem
@@ -294,9 +296,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                   isMobile ? "min-h-[48px] px-4 py-3" : "px-3 py-2",
                 )}
               >
-                <span className={cn(isMobile ? "text-base" : "text-sm")}>
-                  Set Dark Theme
-                </span>
+                <span className={cn(isMobile ? "text-base" : "text-sm")}>{t("set_dark_theme")}</span>
                 <Switch
                   checked={darkMode}
                   onCheckedChange={() =>
@@ -314,10 +314,10 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                   isMobile ? "px-4 py-2 text-sm" : "text-sm",
                 )}
               >
-                LANGUAGE
+                {t("language")}
               </DropdownMenuLabel>
 
-              <DropdownMenu>
+              <DropdownMenu open={languageOpen} onOpenChange={setLanguageOpen}>
                 <DropdownMenuTrigger asChild>
                   <DropdownMenuItem
                     className={cn(
@@ -357,10 +357,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                       "hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer",
                       isMobile ? "min-h-[44px] px-3 py-2 text-base" : "text-sm",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLanguageChange("en");
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleLanguageChange("en"); }}
                   >
                     <div className="mr-2">
                       <MyCircularFlag
@@ -376,10 +373,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                       "hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer",
                       isMobile ? "min-h-[44px] px-3 py-2 text-base" : "text-sm",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLanguageChange("es");
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleLanguageChange("es"); }}
                   >
                     <div className="mr-2">
                       <MyCircularFlag
@@ -395,10 +389,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                       "hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer",
                       isMobile ? "min-h-[44px] px-3 py-2 text-base" : "text-sm",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLanguageChange("zh-hk");
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleLanguageChange("zh-hk"); }}
                   >
                     <div className="mr-2">
                       <MyCircularFlag
@@ -414,10 +405,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                       "hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer",
                       isMobile ? "min-h-[44px] px-3 py-2 text-base" : "text-sm",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLanguageChange("zh");
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleLanguageChange("zh"); }}
                   >
                     <div className="mr-2">
                       <MyCircularFlag
@@ -433,10 +421,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                       "hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer",
                       isMobile ? "min-h-[44px] px-3 py-2 text-base" : "text-sm",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLanguageChange("de");
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleLanguageChange("de"); }}
                   >
                     <div className="mr-2">
                       <MyCircularFlag
@@ -452,10 +437,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                       "hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer",
                       isMobile ? "min-h-[44px] px-3 py-2 text-base" : "text-sm",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLanguageChange("it");
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleLanguageChange("it"); }}
                   >
                     <div className="mr-2">
                       <MyCircularFlag
@@ -471,10 +453,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                       "hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer",
                       isMobile ? "min-h-[44px] px-3 py-2 text-base" : "text-sm",
                     )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleLanguageChange("pt");
-                    }}
+                    onClick={(e) => { e.stopPropagation(); handleLanguageChange("pt"); }}
                   >
                     <div className="mr-2">
                       <MyCircularFlag
@@ -499,7 +478,7 @@ const Header: React.FC<HeaderProps> = ({ showTextOnMobile = false }) => {
                 )}
                 onClick={() => setPrivacyModalOpen(true)}
               >
-                Privacy Settings
+                {t("privacy_settings")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

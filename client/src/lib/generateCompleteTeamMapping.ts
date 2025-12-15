@@ -1,4 +1,5 @@
 import { teamMappingExtractor } from './teamMappingExtractor';
+import { apiRequest } from './queryClient';
 
 /**
  * Generate complete team mapping for all teams in MyNewLeague2 leagues
@@ -19,7 +20,7 @@ export async function generateCompleteTeamMapping(selectedDate: string = new Dat
     for (const leagueId of leagueIds) {
       try {
         console.log(`📡 [Complete Team Mapping] Fetching league ${leagueId}...`);
-        const response = await fetch(`/api/leagues/${leagueId}/fixtures`);
+        const response = await apiRequest("GET", `/api/leagues/${leagueId}/fixtures`, { timeoutMs: 12000 } as any);
 
         if (response.ok) {
           const data = await response.json();
@@ -186,7 +187,7 @@ export async function generateSeasonWideTeamMapping(): Promise<void> {
     for (const leagueId of leagueIds) {
       try {
         console.log(`📊 [Season Mapping] Processing league ${leagueId}...`);
-        const response = await fetch(`/api/leagues/${leagueId}/fixtures`);
+        const response = await apiRequest("GET", `/api/leagues/${leagueId}/fixtures`, { timeoutMs: 12000 } as any);
 
         if (response.ok) {
           const data = await response.json();
@@ -294,7 +295,7 @@ export async function generateAutomatedTeamMappingForLeagues(leagueIds: number[]
     for (const leagueId of leagueIds) {
       try {
         console.log(`📡 [Automated] Fetching league ${leagueId}...`);
-        const response = await fetch(`/api/leagues/${leagueId}/fixtures`);
+        const response = await apiRequest("GET", `/api/leagues/${leagueId}/fixtures`, { timeoutMs: 12000 } as any);
 
         if (response.ok) {
           const data = await response.json();

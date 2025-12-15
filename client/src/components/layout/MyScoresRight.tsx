@@ -2,7 +2,7 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/lib/store';
-import { lazyWithRetry } from '@/lib/lazyWithRetry';
+import { lazyWithRetry, preload } from '@/lib/lazyWithRetry';
 const MyHomeFeaturedMatchNew = lazyWithRetry(() => import('@/components/matches/MyHomeFeaturedMatchNew'));
 import PopularLeaguesList from '@/components/leagues/PopularLeaguesList';
 import PopularTeamsList from '@/components/teams/PopularTeamsList';
@@ -11,6 +11,10 @@ import { useDeviceInfo } from '@/hooks/use-mobile';
 const MyScoresRight: React.FC = () => {
   const selectedDate = useSelector((state: RootState) => state.ui.selectedDate);
   const { isMobile } = useDeviceInfo();
+
+  if (typeof window !== 'undefined') {
+    preload(() => import('@/components/matches/MyHomeFeaturedMatchNew'));
+  }
 
   return (
     <>

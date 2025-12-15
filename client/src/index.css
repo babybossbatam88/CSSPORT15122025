@@ -560,3 +560,84 @@ body::before {
   top: -9999px;
   visibility: hidden;
 }
+
+
+
+/* ==============================================
+   OPTIMIZED LOGO LOADING STYLES
+   ============================================== */
+
+/* Skeleton loading animation */
+@keyframes shimmer {
+  0% {
+    background-position: -468px 0;
+  }
+  100% {
+    background-position: 468px 0;
+  }
+}
+
+.skeleton-loader {
+  animation: shimmer 1.5s infinite linear;
+  background: linear-gradient(
+    to right,
+    #f0f0f0 0%,
+    #f8f8f8 20%,
+    #f0f0f0 40%,
+    #f0f0f0 100%
+  );
+  background-size: 800px 100%;
+}
+
+/* Dark mode skeleton */
+.dark .skeleton-loader {
+  background: linear-gradient(
+    to right,
+    #2d3748 0%,
+    #4a5568 20%,
+    #2d3748 40%,
+    #2d3748 100%
+  );
+}
+
+/* Smooth image fade-in */
+img[loading="lazy"] {
+  transition: opacity 0.3s ease-in-out;
+}
+
+/* Prevent layout shift during image load */
+.team-logo-container,
+.league-logo-container {
+  display: inline-block;
+  position: relative;
+}
+
+/* Blur up effect (optional - for progressive loading) */
+.blur-load {
+  filter: blur(10px);
+  transition: filter 0.3s ease;
+}
+
+.blur-load.loaded {
+  filter: blur(0);
+}
+
+/* Error state styling */
+.logo-error {
+  opacity: 0.5;
+  filter: grayscale(100%);
+}
+
+/* Pulse animation for loading state */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}

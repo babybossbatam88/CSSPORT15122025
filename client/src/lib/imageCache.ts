@@ -9,8 +9,13 @@ export interface CachedImageItem {
 
 class ImageCacheManager {
   private cache = new Map<string, CachedImageItem>();
-  private readonly MAX_AGE = 0; // Force immediate expiry to refetch fresh data
   private readonly MAX_SIZE = 2000;
+  private readonly TYPE_TTL: Record<CachedImageItem['type'], number> = {
+    team: CACHE_DURATIONS.TWELVE_HOURS,
+    league: CACHE_DURATIONS.TWENTY_FOUR_HOURS,
+    flag: CACHE_DURATIONS.TWENTY_FOUR_HOURS,
+    generic: CACHE_DURATIONS.SIX_HOURS,
+  };
 
   constructor() {
     // Clear all existing cache data
@@ -24,7 +29,8 @@ class ImageCacheManager {
     if (!item) return null;
     
     // Check if expired
-    if (Date.now() - item.timestamp > this.MAX_AGE) {
+    const ttl = this.TYPE_TTL[item.type] || CACHE_DURATIONS.SIX_HOURS;
+    if (Date.now() - item.timestamp > ttl) {
       this.cache.delete(key);
       return null;
     }
@@ -84,7 +90,10 @@ class ImageCacheManager {
     const now = Date.now();
     
     // Remove expired entries first
-    const expired = entries.filter(([_, item]) => now - item.timestamp > this.MAX_AGE);
+    const expired = entries.filter(([_, item]) => {
+      const ttl = this.TYPE_TTL[item.type] || CACHE_DURATIONS.SIX_HOURS;
+      return now - item.timestamp > ttl;
+    });
     expired.forEach(([key]) => this.cache.delete(key));
     
     // If still too large, remove oldest entries
@@ -152,3 +161,4 @@ export const cacheLeagueLogo = (leagueId: number | string, url: string) => {
   const key = `league_${leagueId}`;
   imageCache.setCachedImage(key, url, 'league');
 };
+import { CACHE_DURATIONS } from './cacheConfig';

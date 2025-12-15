@@ -10,53 +10,9 @@ import LazyImage from "@/components/common/LazyImage";
 import { useLanguage, useTranslation } from "@/contexts/LanguageContext";
 import { smartLeagueCountryTranslation } from "@/lib/smartLeagueCountryTranslation";
 
-// Function to shorten league names for better display
-const shortenLeagueName = (name: string): string => {
-  const maxLength = 25;
-  if (name.length <= maxLength) return name;
-
-  // Common abbreviations for league names
-  const abbreviations = {
-    "World Cup - Qualification": "WC Qualification",
-    "UEFA Champions League Qualifiers": "UCL Qualifiers",
-    "UEFA Europa League": "Europa League",
-    "UEFA Conference League": "Conference League",
-    "UEFA Nations League": "Nations League",
-    "FIFA Club World Cup": "Club World Cup",
-    "CONCACAF Gold Cup": "Gold Cup",
-    "Premier League": "Premier League",
-    Championship: "Championship",
-    Bundesliga: "Bundesliga",
-    "La Liga": "La Liga",
-    "Serie A": "Serie A",
-    "Ligue 1": "Ligue 1",
-  };
-
-  // Additional mobile-friendly abbreviations
-  const mobileAbbreviations = {
-    Qualification: "Qual",
-    Championship: "Champ",
-    International: "Intl",
-  };
-
-  // Check for exact matches first
-  for (const [full, short] of Object.entries(abbreviations)) {
-    if (name.includes(full)) {
-      name = name.replace(full, short);
-    }
-  }
-
-  // Apply mobile-friendly abbreviations for remaining long words
-  for (const [full, short] of Object.entries(mobileAbbreviations)) {
-    if (name.includes(full)) {
-      name = name.replace(full, short);
-    }
-  }
-
-  // If still too long, truncate with ellipsis
-  return name.length > maxLength
-    ? name.substring(0, maxLength - 3) + "..."
-    : name;
+const LeagueName: React.FC<{ name: string }> = ({ name }) => {
+  const { abbreviateLeagueName, translateLeagueName } = useLanguage();
+  return <span>{abbreviateLeagueName(translateLeagueName(name))}</span>;
 };
 
 // Function to shorten country names for mobile display with smart translation support
@@ -545,7 +501,7 @@ const PopularLeaguesList = () => {
                   />
                   <div className="ml-3 flex-1">
                     <div className="text-sm">
-                      {shortenLeagueName(translateLeagueName(league.name))}
+                      <LeagueName name={league.name} />
                     </div>
                     <span className="text-xs text-gray-500 truncate">
                       {shortenCountryName(

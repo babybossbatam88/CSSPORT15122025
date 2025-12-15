@@ -643,6 +643,12 @@ const translations = {
     hockey: "Hockey",
     american_football: "American Football",
     settings: "Settings",
+    notifications: "NOTIFICATIONS",
+    enable_all_notifications: "Enable all Notifications",
+    themes: "THEMES",
+    set_dark_theme: "Set Dark Theme",
+    language: "LANGUAGE",
+    privacy_settings: "Privacy Settings",
     myScores: "My Scores",
     live: "LIVE",
     finished: "FT",
@@ -1031,6 +1037,12 @@ const translations = {
     hockey: "Hockey",
     american_football: "Fútbol Americano",
     settings: "Configuración",
+    notifications: "NOTIFICACIONES",
+    enable_all_notifications: "Activar todas las notificaciones",
+    themes: "TEMAS",
+    set_dark_theme: "Establecer tema oscuro",
+    language: "IDIOMA",
+    privacy_settings: "Configuración de privacidad",
     myScores: "Mis Marcadores",
     live: "EN VIVO",
     finished: "Finalizado",
@@ -1238,6 +1250,12 @@ const translations = {
     hockey: "曲棍球",
     american_football: "美式足球",
     settings: "設定",
+    notifications: "通知",
+    enable_all_notifications: "啟用所有通知",
+    themes: "主題",
+    set_dark_theme: "設置深色主題",
+    language: "語言",
+    privacy_settings: "私隱設定",
     myScores: "我的比分",
     live: "即時",
     finished: "結束",
@@ -1443,6 +1461,12 @@ const translations = {
     hockey: "曲棍球",
     american_football: "美式足球",
     settings: "设置",
+    notifications: "通知",
+    enable_all_notifications: "启用所有通知",
+    themes: "主题",
+    set_dark_theme: "设置深色主题",
+    language: "语言",
+    privacy_settings: "隐私设置",
     myScores: "我的比分",
     live: "直播",
     finished: "结束",
@@ -1637,6 +1661,12 @@ const translations = {
     hockey: "Hockey",
     american_football: "American Football",
     settings: "Einstellungen",
+    notifications: "BENACHRICHTIGUNGEN",
+    enable_all_notifications: "Alle Benachrichtigungen aktivieren",
+    themes: "THEMEN",
+    set_dark_theme: "Dunkles Thema einstellen",
+    language: "SPRACHE",
+    privacy_settings: "Datenschutzeinstellungen",
     myScores: "Meine Ergebnisse",
     live: "LIVE",
     finished: "Beendet",
@@ -1848,6 +1878,12 @@ const translations = {
     hockey: "Hockey",
     american_football: "Football Americano",
     settings: "Impostazioni",
+    notifications: "NOTIFICHE",
+    enable_all_notifications: "Abilita tutte le notifiche",
+    themes: "TEMI",
+    set_dark_theme: "Imposta tema scuro",
+    language: "LINGUA",
+    privacy_settings: "Impostazioni sulla privacy",
     myScores: "I Miei Punteggi",
     live: "IN DIREtta",
     finished: "Finita",
@@ -2052,6 +2088,12 @@ const translations = {
     hockey: "Hockey",
     american_football: "Futebol Americano",
     settings: "Configurações",
+    notifications: "NOTIFICAÇÕES",
+    enable_all_notifications: "Ativar todas as notificações",
+    themes: "TEMAS",
+    set_dark_theme: "Definir tema escuro",
+    language: "IDIOMA",
+    privacy_settings: "Configurações de privacidade",
     myScores: "Meus Resultados",
     live: "AO VIVO",
     finished: "Terminado",
@@ -3111,6 +3153,38 @@ export const LanguageProvider: React.FC<{
     return leagueName;
   };
 
+  const abbreviateLeagueName = (leagueName: string): string => {
+    if (!leagueName) return leagueName;
+    const base = translateLeagueName(leagueName);
+    const lower = base.toLowerCase();
+    const pairs: Array<[string, string]> = [
+      ["uefa champions league", "UCL"],
+      ["champions league", "UCL"],
+      ["uefa europa league", "UEL"],
+      ["europa league", "UEL"],
+      ["uefa conference league", "UECL"],
+      ["conference league", "UECL"],
+      ["uefa nations league", "UNL"],
+      ["premier league", "EPL"],
+      ["english premier league", "EPL"],
+      ["la liga", "LL"],
+      ["serie a", "SA"],
+      ["bundesliga", "BUN"],
+      ["ligue 1", "L1"],
+      ["world cup", "WC"],
+      ["copa america", "CA"],
+      ["copa libertadores", "LIB"],
+      ["leagues cup", "LC"],
+      ["club friendlies", "CF"],
+      ["friendlies", "FR"],
+    ];
+    for (const [k, v] of pairs) {
+      if (lower.includes(k)) return v;
+    }
+    const maxLen = 25;
+    return base.length > maxLen ? `${base.slice(0, maxLen - 3)}...` : base;
+  };
+
   // Country name translation function using smart translation system
   const translateCountryName = (countryName: string): string => {
     if (!countryName) return countryName;
@@ -3630,6 +3704,7 @@ export const LanguageProvider: React.FC<{
     setLanguageByCountry,
     translations,
     translateLeagueName,
+    abbreviateLeagueName,
     translateCountryName,
     translateTeamName,
     translatePlayerName,
@@ -3658,6 +3733,7 @@ export const useLanguage = () => {
       setLanguageByCountry: () => {},
       translations,
       translateLeagueName: (name: string) => name,
+      abbreviateLeagueName: (name: string) => name,
       translateCountryName: (name: string) => name,
       translateTeamName: (name: string) => name,
       translatePlayerName: (name: string) => name,

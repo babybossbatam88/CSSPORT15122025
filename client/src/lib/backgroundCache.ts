@@ -58,15 +58,12 @@ class BackgroundCache {
       const cached = await this.get(endpoint);
       if (cached) return;
 
-      // Use direct fetch to avoid noisy error logs on aborted prefetches
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(endpoint.startsWith('/') ? `${window.location.origin}${endpoint}` : endpoint, {
-        method: 'GET',
+      const res = await apiRequest("GET", endpoint.startsWith('/') ? `${endpoint}` : endpoint, {
         headers: { Accept: 'application/json' },
-        credentials: 'include',
-        mode: 'cors',
         signal: controller.signal,
+        timeoutMs: 12000
       });
       clearTimeout(timeout);
       if (!res.ok) return; // silently ignore non-OK prefetches
@@ -180,4 +177,16 @@ export const prefetchTodayData = async () => {
   );
 
   await Promise.allSettled(promises);
+};
+
+export const prefetchLeagueLogos = async (leagueIds: number[], size: number = 32) => {
+  leagueIds.forEach((id) => {
+    const img = new Image();
+    img.src = `/api/league-logo/square/${id}?size=${size}`;
+  });
+};
+
+export const prefetchPopularLogos = async () => {
+  const ids = [2, 3, 39, 140, 135, 78];
+  await prefetchLeagueLogos(ids, 32);
 };

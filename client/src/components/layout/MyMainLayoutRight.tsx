@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import MatchPredictionsCard from '@/components/matches/MatchPredictionsCard';
 import MyLiveAction from '@/components/matches/MyLiveAction';
 import MyHighlights from '@/components/matches/MyHighlights';
@@ -27,20 +27,21 @@ interface MyMainLayoutRightProps {
 const MyMainLayoutRight: React.FC<MyMainLayoutRightProps> = ({ selectedFixture, onClose }) => {
   const [activeTab, setActiveTab] = useState<string>("match");
   const { isMobile } = useDeviceInfo();
+  const debugEnabled = !!import.meta.env.DEV && false;
+  const debug = (...args: any[]) => { if (debugEnabled) console.debug(...args); };
 
   // Don't render anything if no fixture is selected
   if (!selectedFixture) {
     return null;
   }
 
-  // Debug logging to verify data reception from MyNewLeague2
-  console.log(`🔍 [MyMainLayoutRight] Received selectedFixture:`, {
-    fixtureId: selectedFixture?.fixture?.id,
-    teams: `${selectedFixture?.teams?.home?.name} vs ${selectedFixture?.teams?.away?.name}`,
-    league: selectedFixture?.league?.name,
-    status: selectedFixture?.fixture?.status?.short,
-    fullData: selectedFixture
-  });
+  useEffect(() => {
+    const fid = selectedFixture?.fixture?.id;
+    const teams = `${selectedFixture?.teams?.home?.name} vs ${selectedFixture?.teams?.away?.name}`;
+    const league = selectedFixture?.league?.name;
+    const status = selectedFixture?.fixture?.status?.short;
+    debug(`[MyMainLayoutRight]`, { fixtureId: fid, teams, league, status });
+  }, [selectedFixture?.fixture?.id]);
 
   return (
     <div className={cn(
@@ -128,25 +129,7 @@ const MyMainLayoutRight: React.FC<MyMainLayoutRightProps> = ({ selectedFixture, 
         const isEnded = ["FT", "AET", "PEN", "AWD", "WO", "ABD", "PST", "CANC", "SUSP"].includes(matchStatus);
         const isUpcoming = ["NS", "TBD"].includes(matchStatus);
 
-        console.log(`🔍 [MyMainLayoutRight] Match ${selectedFixture?.fixture?.id} status detection:`, {
-          matchStatus,
-          isLive,
-          isEnded,
-          isUpcoming,
-          fixtureStatus: selectedFixture?.fixture?.status
-        });
-
-        console.log(`📋 [MyMainLayoutRight] Complete selectedFixture data:`, {
-          fixtureId: selectedFixture?.fixture?.id,
-          fixtureDate: selectedFixture?.fixture?.date,
-          status: selectedFixture?.fixture?.status,
-          homeTeam: selectedFixture?.teams?.home,
-          awayTeam: selectedFixture?.teams?.away,
-          league: selectedFixture?.league,
-          goals: selectedFixture?.goals,
-          events: selectedFixture?.events?.length || 0,
-          fullObject: selectedFixture
-        });
+        debug(`[MyMainLayoutRight] status`, { id: selectedFixture?.fixture?.id, matchStatus, isLive, isEnded, isUpcoming });
 
         return (
           <>

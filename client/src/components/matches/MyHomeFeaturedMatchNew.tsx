@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { format, addDays, parseISO, differenceInCalendarDays } from "date-fns";
 import { buildSlides, classifyByStatus, pickTopLeagueIdsByCount } from "@/lib/featuredSort";
+import { buildStrictSlidesFromProvider } from "@/lib/providerSlides";
+import type { FixtureMatch as FeaturedMatch } from "@/lib/featuredSort";
 import { useAppSelector, RootState } from "@/lib/store";
 import { selectFixturesByDate } from "@/lib/store";
 import { useLocation } from "wouter";
@@ -29,132 +31,35 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation, useLanguage } from "@/contexts/LanguageContext";
 import { smartLeagueCountryTranslation } from "@/lib/smartLeagueCountryTranslation";
 import MyNewLeague2 from "./MyNewLeague2";
+import {
+  POPULAR_TEAMS_DATA,
+  CHAMPIONS_LEAGUE_ELITE_TEAMS,
+  POPULAR_TEAM_IDS,
+  POPULAR_TEAM_NAMES,
+  POPULAR_TEAM_KEYWORDS,
+  POPULAR_LEAGUES,
+  FEATURED_MATCH_LEAGUE_IDS,
+  EXPLICITLY_EXCLUDED_LEAGUE_IDS,
+  PRIORITY_LEAGUE_IDS,
+} from "@/lib/featured/constants";
 
 // Removed unused MatchCard import
 
-// Popular teams data from the same source as PopularTeamsList
-const POPULAR_TEAMS_DATA = [
-  { id: 33, name: "Manchester United", country: "England" },
-  { id: 40, name: "Liverpool", country: "England" },
-  { id: 50, name: "Manchester City", country: "England" },
-  { id: 42, name: "Arsenal", country: "England" },
-  { id: 49, name: "Chelsea", country: "England" },
-  { id: 541, name: "Real Madrid", country: "Spain" },
-  { id: 529, name: "FC Barcelona", country: "Spain" },
-  { id: 47, name: "Tottenham", country: "England" },
-  { id: 157, name: "Bayern Munich", country: "Germany" },
-  { id: 489, name: "AC Milan", country: "Italy" },
-  { id: 492, name: "Inter", country: "Italy" },
-  { id: 496, name: "Juventus", country: "Italy" },
-  { id: 165, name: "Borussia Dortmund", country: "Germany" },
+// --- OPTIMIZATION: Cache Helpers ---
+const MATCH_CACHE_KEY = "featured-matches-v1";
+const COLOR_CACHE_KEY = "team-colors-v1";
 
-  { id: 168, name: "Bayer Leverkusen", country: "Germany" },
-  { id: 81, name: "PSG", country: "France" },
-  { id: 85, name: "Lyon", country: "France" },
-  { id: 212, name: "Marseille", country: "France" },
-  { id: 548, name: "Atletico Madrid", country: "Spain" },
-  { id: 530, name: "Sevilla", country: "Spain" },
-  { id: 532, name: "Valencia", country: "Spain" },
-  { id: 533, name: "Villarreal", country: "Spain" },
-  { id: 610, name: "Ajax", country: "Netherlands" },
-  { id: 194, name: "PSV", country: "Netherlands" },
-  { id: 120, name: "Feyenoord", country: "Netherlands" },
-  { id: 211, name: "Porto", country: "Portugal" },
-  { id: 212, name: "Benfica", country: "Portugal" },
-  { id: 228, name: "Sporting CP", country: "Portugal" },
-  // Additional popular teams from various leagues
-  { id: 502, name: "Napoli", country: "Italy" },
-  { id: 500, name: "AS Roma", country: "Italy" },
-  { id: 505, name: "Lazio", country: "Italy" },
-
-  // Popular reserve/academy teams
-  { id: 1859, name: "Bayern München II", country: "Germany" },
-  { id: 1860, name: "Borussia Dortmund II", country: "Germany" },
-  { id: 8572, name: "Jong PSV", country: "Netherlands" },
-  { id: 8564, name: "Jong Ajax", country: "Netherlands" },
-];
-
-// Elite teams for Champions League - only the most popular clubs
-const CHAMPIONS_LEAGUE_ELITE_TEAMS = [
-  33, 40, 50, 42, 49, // Premier League elite: Man United, Liverpool, Man City, Arsenal, Chelsea
-  541, 529, 548, // La Liga elite: Real Madrid, Barcelona, Atletico Madrid
-  157, 165, 168, // Bundesliga elite: Bayern Munich, Borussia Dortmund, Bayer Leverkusen
-  489, 492, 496, 502, // Serie A elite: AC Milan, Inter, Juventus, Napoli
-  81, // Ligue 1 elite: PSG
-  610, 194, // Eredivisie elite: Ajax, PSV
-  211, 212, 228, // Primeira Liga elite: Porto, Benfica, Sporting CP
-];
-
-const POPULAR_TEAM_IDS = POPULAR_TEAMS_DATA.map((team) => team.id);
-const POPULAR_TEAM_NAMES = POPULAR_TEAMS_DATA.map((team) =>
-  team.name.toLowerCase(),
-);
-
-// Popular team keywords for enhanced matching
-const POPULAR_TEAM_KEYWORDS = [
-  "realmadrid",
-  "barcelona",
-  "manchestercity",
-  "manchesterunited",
-  "manchester",
-  "bayernmunich",
-  "bayern",
-  "juventus",
-  "psg",
-  "paris saint-germain",
-  "paris saint germain",
-  "liverpool",
-  "arsenal",
-  "chelsea",
-  "atleticomadrid",
-  "atletico",
-  "tottenham",
-  "ac milan",
-  "inter milan",
-  "inter",
-  "napoli",
-  "roma",
-  "as roma",
-  "borussiadortmund",
-  "borussia",
-  "dortmund",
-  "rbleipzig",
-  "leipzig",
-  "bayerleverkusen",
-  "leverkusen",
-  "lyon",
-  "olympique lyonnais",
-  "marseille",
-  "olympique marseille",
-  "monaco",
-  "as monaco",
-  "sevilla",
-  "valencia",
-  "villarreal",
-  "ajax",
-  "feyenoord",
-  "psveindhoven",
-  "psv",
-  "porto",
-  "fcporto",
-  "benfica",
-  "slbenfica",
-  "sportingcp",
-  "sportinglisbon",
-  "sporting",
-  "fenerbahce",
-  "galatasaray",
-  "besiktas",
-  "trabzonspor",
-  "millwall",
-  "southampton",
-  "elche",
-  "valencia",
-  "newcastle",
-  "westham",
-  "brighton",
-  "brentford",
-];
+function getStoredCache<T>(key: string, defaultVal: T): T {  
+  if (typeof window === "undefined") return defaultVal;  
+  try {  
+    const item = localStorage.getItem(key);  
+    return item ? JSON.parse(item) : defaultVal;  
+  } catch {  
+    return defaultVal;  
+  }  
+}
+// -----------------------------------
+ 
 
 // Helper function to check if a match involves popular teams
 const isPopularTeamMatch = (
@@ -215,29 +120,9 @@ interface MyHomeFeaturedMatchNewProps {
   onMatchCardClick?: (fixture: any) => void;
 }
 
-// Popular leagues from PopularLeaguesList.tsx
-const POPULAR_LEAGUES = [
-  { id: 39, name: "Premier League", country: "England" },
-  { id: 140, name: "La Liga", country: "Spain" },
-  { id: 135, name: "Serie A", country: "Italy" },
-  { id: 78, name: "Bundesliga", country: "Germany" },
-  { id: 61, name: "Ligue 1", country: "France" },
-  { id: 2, name: "UEFA Champions League", country: "Europe" },
-  { id: 3, name: "UEFA Europa League", country: "Europe" },
-  { id: 5, name: "UEFA Nations League", country: "Europe" },
-  { id: 1, name: "World Cup", country: "World" },
-  { id: 4, name: "Euro Championship", country: "World" },
-  { id: 15, name: "FIFA Club World Cup", country: "World" },
-  { id: 38, name: "UEFA U21 Championship", country: "World" },
-  { id: 9, name: "Copa America", country: "World" },
-  { id: 16, name: "CONCACAF Gold Cup", country: "World" },
-];
+ 
 
-// Define featured leagues (UEFA Europa Conference League ID 848 and Regionalliga - Bayern ID 169 explicitly excluded)
-// Premier League (39) is prioritized first
-const FEATURED_MATCH_LEAGUE_IDS = [
-  39, 140, 135, 78, 61, 2, 3, 5, 1, 4, 15, 38, 32, 850, 9, 16, 45, 550, 531,
-];
+ 
 
 const EXCLUDED_COUNTRIES_SET = new Set(["Brazil", "Argentina", "Chile", "Russia", "Colombia"]);
 const isValidFixture = (f: any) => !!(f && f.fixture && f.league && f.teams && f.teams.home && f.teams.away && f.league.name && f.league.country);
@@ -246,81 +131,43 @@ const excludeByRules = (f: any) => {
   const country = String(f.league.country || "");
   if (leagueName.includes("segunda division") || leagueName.includes("segunda división")) return false;
   if (EXCLUDED_COUNTRIES_SET.has(country)) return false;
-  const home = f.teams.home;
-  const away = f.teams.away;
-  return isPopularTeamMatch(home.name || "", away.name || "", home.id, away.id, f.league.id);
+  return true;
 };
 
-// Explicitly excluded leagues
-const EXPLICITLY_EXCLUDED_LEAGUE_IDS = [
-  848, 169, 940, 85, 80, 84, 87, 86, 41, 772, 62, 931, 59, 60, 869, 180, 67, 68, 69,
-]; // UEFA Europa Conference League, Regionalliga - Bayern, League 940, Regionalliga - Nordost, 3. Liga, Regionalliga - Nord, Regionalliga - West, Regionalliga - SudWest, League One, League 772, Ligue 2, Non League Premier - Southern Central, League 59, League 60, CECAFA Club Cup, National 2 - Group A
-const PRIORITY_LEAGUE_IDS = [39, 3, 140, 78, 2, 15, 38, 32, 29, 850, 22, 45, 550, 531]; // Premier League first, then UEFA Europa League (3), then La Liga, Bundesliga (78), UEFA Champions League, FIFA Club World Cup, UEFA U21 Championship, CONCACAF Gold Cup, FA Cup, League 550, League 531
+const PROVIDER_CACHE_PREFIX = "provider-fixtures-";
+const readProviderCache = (dateStr: string) => {
+  try {
+    const raw = localStorage.getItem(`${PROVIDER_CACHE_PREFIX}${dateStr}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+const writeProviderCache = (dateStr: string, fixtures: any[]) => {
+  try {
+    localStorage.setItem(`${PROVIDER_CACHE_PREFIX}${dateStr}`, JSON.stringify(fixtures));
+  } catch {}
+};
+const normalizeProviderFixtures = (fixtures: any[]) =>
+  Array.isArray(fixtures)
+    ? fixtures.map((f) => ({
+        ...f,
+        fixture: {
+          ...(f?.fixture || {}),
+          status: {
+            ...((f?.fixture && f.fixture.status) || {}),
+            elapsed:
+              typeof f?.fixture?.status?.elapsed === "number"
+                ? f.fixture.status.elapsed
+                : undefined,
+          },
+        },
+      }))
+    : [];
 
-interface FeaturedMatch {
-  fixture: {
-    id: number;
-    date: string;
-    status: {
-      short: string;
-      long?: string;
-      elapsed?: number;
-      season?: number;
-      rounds?: string;
-    };
-    venue?: {
-      id?: number;
-      name?: string;
-      city?: string;
-    };
-  };
-  league: {
-    id: number;
-    name: string;
-    country: string;
-    logo?: string;
-    round?: string;
-  };
-  teams: {
-    home: {
-      id: number;
-      name: string;
-      logo: string;
-    };
-    away: {
-      id: number;
-      name: string;
-      logo: string;
-    };
-  };
-  goals: {
-    home: number | null;
-    away: number | null;
-  };
-  score?: {
-    halftime: {
-      home: number | null;
-      away: number | null;
-    };
-    fulltime: {
-      home: number | null;
-      away: number | null;
-    };
-    extratime: {
-      home: number | null;
-      away: number | null;
-    };
-    penalty: {
-      home: number | null;
-      away: number | null;
-    };
-  };
-  venue?: {
-    id?: number;
-    name?: string;
-    city?: string;
-  };
-}
+ 
+
+// Use shared FixtureMatch type from featuredSort to keep types consistent
 
 interface DayMatches {
   date: string;
@@ -356,8 +203,10 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     }
   }, []);
   const [, navigate] = useLocation();
-  const [featuredMatches, setFeaturedMatches] = useState<DayMatches[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [featuredMatches, setFeaturedMatches] = useState<DayMatches[]>(() =>
+    getStoredCache<DayMatches[]>(MATCH_CACHE_KEY, [])
+  );
+  const [isLoading, setIsLoading] = useState(false);
   const [selectedDay, setSelectedDay] = useState(0);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
   const [countdownTimer, setCountdownTimer] = useState<string>("Loading...");
@@ -367,29 +216,66 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
   const [starredMatches, setStarredMatches] = useState<Set<number>>(new Set());
   const [slideDirection, setSlideDirection] = useState(0);
   const [providerFixturesByDate, setProviderFixturesByDate] = useState<Record<string, FeaturedMatch[]>>({});
-  const [loaderCount, setLoaderCount] = useState(2);
+  // removed hidden loaderCount for performance
   const deferredFeaturedMatches = React.useDeferredValue(featuredMatches);
   const [isPending, startTransition] = React.useTransition();
-  useEffect(() => {
-    const t1 = setTimeout(() => setLoaderCount(4), 1500);
-    const t2 = setTimeout(() => setLoaderCount(6), 3000);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
-  }, []);
 
   const toDateStr = useCallback((d: Date | string) => {
     const dd = typeof d === "string" ? new Date(d) : d;
     return format(dd, "yyyy-MM-dd");
   }, []);
 
+  const todayStr = useMemo(() => toDateStr(new Date()), [toDateStr]);
+  const tomorrowStr = useMemo(() => toDateStr(addDays(new Date(), 1)), [toDateStr]);
+  const in2daysStr = useMemo(() => toDateStr(addDays(new Date(), 2)), [toDateStr]);
+  const in3daysStr = useMemo(() => toDateStr(addDays(new Date(), 3)), [toDateStr]);
+  const in4daysStr = useMemo(() => toDateStr(addDays(new Date(), 4)), [toDateStr]);
+  const in5daysStr = useMemo(() => toDateStr(addDays(new Date(), 5)), [toDateStr]);
+  const [loadedDates, setLoadedDates] = useState<Set<string>>(() => new Set([todayStr]));
+  const loadTimersRef = useRef<number[]>([]);
+  useEffect(() => {
+    loadTimersRef.current.forEach((t) => clearTimeout(t));
+    loadTimersRef.current = [];
+    const add = (ds: string) => setLoadedDates((prev) => new Set(prev).add(ds));
+    add(todayStr);
+    const timers = [
+      setTimeout(() => add(tomorrowStr), 100),
+      setTimeout(() => add(in2daysStr), 300),
+      setTimeout(() => add(in3daysStr), 600),
+      setTimeout(() => add(in4daysStr), 900),
+      setTimeout(() => add(in5daysStr), 1200),
+    ];
+    loadTimersRef.current = timers as any;
+    return () => {
+      loadTimersRef.current.forEach((t) => clearTimeout(t));
+      loadTimersRef.current = [];
+    };
+  }, [todayStr, tomorrowStr, in2daysStr, in3daysStr, in4daysStr, in5daysStr]);
+
+  useEffect(() => {
+    const todayExisting = providerFixturesByDate[todayStr];
+    if (!todayExisting || todayExisting.length === 0) {
+      const cached = readProviderCache(todayStr);
+      if (Array.isArray(cached) && cached.length > 0) {
+        const filtered = normalizeProviderFixtures(
+          cached.filter(isValidFixture).filter(excludeByRules),
+        );
+        setProviderFixturesByDate((prev) => ({ ...prev, [todayStr]: filtered as any }));
+      }
+    }
+  }, [todayStr, providerFixturesByDate]);
+
   const handleFixturesLoadForDate = useCallback(
     (dateStr: string) => (fixtures: any[]) => {
       const filtered = Array.isArray(fixtures)
-        ? fixtures.filter(isValidFixture).filter(excludeByRules)
+        ? fixtures
+            .filter(isValidFixture)
+            .filter(excludeByRules)
+            .filter((f) => !!(f && f.league && typeof f.league.id === "number"))
         : [];
-      setProviderFixturesByDate((prev) => ({ ...prev, [dateStr]: filtered }));
+      const normalized = normalizeProviderFixtures(filtered) as any;
+      setProviderFixturesByDate((prev) => ({ ...prev, [dateStr]: normalized }));
+      writeProviderCache(dateStr, normalized);
     },
     [],
   );
@@ -454,27 +340,27 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
   );
 
   // Check if a match ended more than 12 hours ago (keep more ended matches visible)
-  const isMatchOldEnded = useCallback((fixture: any): boolean => {
-    const status = fixture.fixture?.status?.short;
-    const isEnded = [
-      "FT",
-      "AET",
-      "PEN",
-      "AWD",
-      "WO",
-      "ABD",
-      "CANC",
-      "SUSP",
-    ].includes(status);
+const isMatchOldEnded = useCallback((fixture: any): boolean => {
+  const status = fixture.fixture?.status?.short;
+  const isEnded = [
+    "FT",
+    "AET",
+    "PEN",
+    "AWD",
+    "WO",
+    "ABD",
+    "CANC",
+    "SUSP",
+  ].includes(status);
 
-    if (!isEnded) return false;
+  if (!isEnded) return false;
 
-    const matchDate = new Date(fixture.fixture.date);
-    const hoursAgo = (Date.now() - matchDate.getTime()) / (1000 * 60 * 60);
+  const matchDate = new Date(fixture.fixture.date);
+  const hoursAgo = (Date.now() - matchDate.getTime()) / (1000 * 60 * 60);
 
-    // Use 12-hour rule to allow most of today's ended matches to appear
-    return hoursAgo > 12;
-  }, []);
+  // Use 24-hour rule to allow today's and recent ended matches to appear
+  return hoursAgo > 24;
+}, []);
 
   const fetchFeaturedMatches = useCallback(
     async (forceRefresh = false) => {
@@ -547,23 +433,16 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
               }),
             );
 
-        // Get dates for today and the next 4 days
+        // Get dates for today and the next 5 days
         const today = new Date();
         const dates = [
           { date: format(today, "yyyy-MM-dd"), label: "Today" },
           { date: format(addDays(today, 1), "yyyy-MM-dd"), label: "Tomorrow" },
-          {
-            date: format(addDays(today, 2), "yyyy-MM-dd"),
-            label: "Day After Tomorrow",
-          },
-          {
-            date: format(addDays(today, 3), "yyyy-MM-dd"),
-            label: format(addDays(today, 3), "EEEE"),
-          },
-          {
-            date: format(addDays(today, 4), "yyyy-MM-dd"),
-            label: format(addDays(today, 4), "EEEE"),
-          },
+          { date: format(addDays(today, 2), "yyyy-MM-dd"), label: "Day After Tomorrow" },
+          { date: format(addDays(today, 3), "yyyy-MM-dd"), label: "In 3 Days" },
+          { date: format(addDays(today, 4), "yyyy-MM-dd"), label: "In 4 Days" },
+          { date: format(addDays(today, 5), "yyyy-MM-dd"), label: "In 5 Days" },
+          { date: format(addDays(today, 6), "yyyy-MM-dd"), label: "In 6 Days" },
         ];
 
         // Use priority leagues from our clean list
@@ -703,6 +582,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
           console.error(
             "❌ [MyHomeFeaturedMatchNew] Error fetching live matches:",
             error,
+            (error as any)?.name
           );
         }
 
@@ -710,7 +590,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
         // OPTIMIZED: Fetch by date instead of by league (67% less data!)
         if (shouldRefresh || allFixtures.length === 0) {
-          console.log(`🚀 [MyHomeFeaturedMatchNew] Starting optimized date-based fetch for priority leagues: [${priorityLeagueIds.join(", ")}]`);
+          console.warn(`🚀 [MyHomeFeaturedMatchNew] Starting optimized date-based fetch for priority leagues: [${priorityLeagueIds.join(", ")}]`);
           
           // Create fixture deduplication map
           const fixtureMap = new Map<number, FeaturedMatch>();
@@ -721,12 +601,12 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
             const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 second timeout
             
             const todayDate = format(today, "yyyy-MM-dd");
-            console.log(`📅 [MyHomeFeaturedMatchNew] Fetching all fixtures for date: ${todayDate}`);
+            console.warn(`📅 [MyHomeFeaturedMatchNew] Fetching all fixtures for date: ${todayDate}`);
             
             const fixturesResponse = await apiRequest(
               "GET",
               `/api/featured-match/date/${todayDate}?all=true&skipFilter=true`,
-              { signal: controller.signal }
+              { signal: controller.signal, timeoutMs: 8000 }
             );
             
             clearTimeout(timeoutId);
@@ -736,7 +616,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
             }
             
             const allDateFixtures = await fixturesResponse.json();
-            console.log(`✅ [MyHomeFeaturedMatchNew] Received ${Array.isArray(allDateFixtures) ? allDateFixtures.length : 0} total fixtures from date endpoint`);
+            console.warn(`✅ [MyHomeFeaturedMatchNew] Received ${Array.isArray(allDateFixtures) ? allDateFixtures.length : 0} total fixtures from date endpoint`);
             
             if (Array.isArray(allDateFixtures)) {
               // Filter for priority leagues client-side
@@ -803,14 +683,14 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                 }
               });
               
-              console.log(`✅ [MyHomeFeaturedMatchNew] Filtered to ${priorityFixtures.length} priority league fixtures from ${allDateFixtures.length} total`);
+              console.warn(`✅ [MyHomeFeaturedMatchNew] Filtered to ${priorityFixtures.length} priority league fixtures from ${allDateFixtures.length} total`);
             }
           } catch (error) {
             const isAbort = (error as any)?.name === "AbortError";
             if (isAbort) {
               console.warn(`⚠️ [MyHomeFeaturedMatchNew] Date-based fetch aborted by timeout`);
             } else {
-              console.error(`❌ [MyHomeFeaturedMatchNew] Error fetching date-based fixtures:`, error);
+              console.error(`❌ [MyHomeFeaturedMatchNew] Error fetching date-based fixtures:`, error, (error as any)?.name);
             }
           }
           
@@ -818,7 +698,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
           const priorityFixtures = Array.from(fixtureMap.values());
           allFixtures.push(...priorityFixtures);
           
-          console.log(`🚀 [MyHomeFeaturedMatchNew] Date-based fetch complete: ${priorityFixtures.length} fixtures from ${priorityLeagueIds.length} priority leagues`)
+          console.warn(`🚀 [MyHomeFeaturedMatchNew] Date-based fetch complete: ${priorityFixtures.length} fixtures from ${priorityLeagueIds.length} priority leagues`)
 
           // Fetch non-live matches from cached date-based data
           for (const dateInfo of dates) {
@@ -831,7 +711,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                 "GET",
                 `/api/featured-match/date/${dateInfo.date}?all=true&skipFilter=true`,
               );
-              const fixtures = await response.json();
+              const fixtures = await (typeof (response as any)?.json === "function" ? (response as any).json() : response);
 
               if (fixtures?.length) {
                 const cachedFixtures = fixtures
@@ -1064,10 +944,13 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                       return false;
                     };
 
-                    const includeByStatusLiveEnded2 = isLiveMatch(status) || ["FT","AET","PEN"].includes(status);
+                    const includeByStatusCache =
+                      isLiveMatch(status) ||
+                      isEndedMatch(status) ||
+                      isUpcomingMatch(status);
                     return (
                       hasValidTeams &&
-                      includeByStatusLiveEnded2 &&
+                      includeByStatusCache &&
                       isPopularLeague &&
                       !isWomensCompetition &&
                       !isOberligaLeague &&
@@ -1119,6 +1002,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
               console.error(
                 `❌ [MyHomeFeaturedMatchNew] Error fetching cached data for ${dateInfo.label}:`,
                 error,
+                (error as any)?.name
               );
             }
           }
@@ -1136,7 +1020,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                 "GET",
                 `/api/featured-match/date/${dateInfo.date}?all=true&skipFilter=true`,
               );
-              const fixtures = await response.json();
+              const fixtures = await (typeof (response as any)?.json === "function" ? (response as any).json() : response);
 
               if (fixtures?.length) {
                 const expandedFixtures = fixtures
@@ -1307,6 +1191,10 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                       return false;
                     }
 
+                    const includeByStatus =
+                      ["FT", "AET", "PEN"].includes(status) ||
+                      ["NS", "TBD"].includes(status);
+
                     return (
                       hasValidTeams &&
                       includeByStatus &&
@@ -1362,6 +1250,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
               console.error(
                 `❌ [MyHomeFeaturedMatchNew] Error in expanded search for ${dateInfo.label}:`,
                 error,
+                (error as any)?.name
               );
             }
           }
@@ -1650,27 +1539,18 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
               // ENHANCED: For today's matches, include all ended matches within 8 hours and all live matches
               if (isToday) {
-                // Always include live matches
                 if (["LIVE", "LIV", "1H", "HT", "2H", "ET", "BT", "P", "INT"].includes(status)) {
                   console.log(
                     `🔴 [TODAY'S LIVE MATCH INCLUSION] Including live match: ${fixture.teams.home.name} vs ${fixture.teams.away.name} (${status})`,
                   );
                   return true;
                 }
-
-                // For ended matches today, use 8-hour window
                 if (["FT", "AET", "PEN"].includes(status)) {
-                  const hoursAgo = (now.getTime() - matchDate.getTime()) / (1000 * 60 * 60);
-                  if (hoursAgo > 8) {
-                    console.log(
-                      `🕐 [TODAY'S ENDED MATCH EXCLUSION] Removing match older than 8 hours: ${fixture.teams.home.name} vs ${fixture.teams.away.name} (${Math.round(hoursAgo)} hours ago)`,
-                    );
-                    return false;
-                  } else {
-                    console.log(
-                      `✅ [TODAY'S ENDED MATCH INCLUSION] Including today's ended match: ${fixture.teams.home.name} vs ${fixture.teams.away.name} (${Math.round(hoursAgo)} hours ago)`,
-                    );
-                  }
+                  console.log(
+                    `✅ [TODAY'S ENDED MATCH INCLUSION] Including today's ended match: ${fixture.teams.home.name} vs ${fixture.teams.away.name}`,
+                  );
+                  // Always include same-day ended matches
+                  return true;
                 }
               }
 
@@ -1837,6 +1717,9 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
           if (prevIds.join(',') !== newIds.join(',')) {
             console.log(`🔄 [MyHomeFeaturedMatchNew] Match IDs changed, updating state`);
+            try {
+              localStorage.setItem(MATCH_CACHE_KEY, JSON.stringify(allMatches));
+            } catch {}
             return allMatches;
           }
 
@@ -1849,14 +1732,17 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
               // Compare status and score for changes
               return prevMatch && (
                 prevMatch.fixture.status.short !== match.fixture.status.short ||
-                prevMatch.goals.home !== match.goals.home ||
-                prevMatch.goals.away !== match.goals.away
+                (prevMatch?.goals?.home ?? null) !== (match?.goals?.home ?? null) ||
+                (prevMatch?.goals?.away ?? null) !== (match?.goals?.away ?? null)
               );
             })
           );
 
           if (hasStatusChanges) {
             console.log(`⚽ [MyHomeFeaturedMatchNew] Match status/score changes detected, updating state`);
+            try {
+              localStorage.setItem(MATCH_CACHE_KEY, JSON.stringify(allMatches));
+            } catch {}
             return allMatches;
           }
 
@@ -1864,7 +1750,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
           return prevMatches;
         }));
       } catch (error) {
-        console.error("❌ [MyHomeFeaturedMatchNew] Error:", error);
+        console.error("❌ [MyHomeFeaturedMatchNew] Error:", error, (error as any)?.name);
       } finally {
         setIsLoading(false);
       }
@@ -2197,120 +2083,59 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
   const selectedDateFromUI = useAppSelector((s: RootState) => s.ui.selectedDate);
   const fixturesByDate = useAppSelector(selectFixturesByDate);
   const reducedAnimations = useAppSelector((s: RootState) => s.ui.accessibility.reducedAnimations);
+ 
   const allMatches = useMemo(() => {
-    const todayStr = toDateStr(new Date());
-    const tomorrowStr = toDateStr(addDays(new Date(), 1));
-    const in2daysStr = toDateStr(addDays(new Date(), 2));
-    const in3daysStr = toDateStr(addDays(new Date(), 3));
-    const laterDates = [4,5].map((d) => toDateStr(addDays(new Date(), d)));
-
-    // Provider fixtures (from MyNewLeague2)
-    const providerToday = (providerFixturesByDate[todayStr] || []).filter(isValidFixture);
-    const providerTomorrow = (providerFixturesByDate[tomorrowStr] || []).filter(isValidFixture);
-    const providerIn2 = (providerFixturesByDate[in2daysStr] || []).filter(isValidFixture);
-    const providerIn3 = (providerFixturesByDate[in3daysStr] || []).filter(isValidFixture);
-    const providerLater = laterDates.flatMap((ds) => (providerFixturesByDate[ds] || [])).filter(isValidFixture);
-
-    const { live: pLive, ended: pEnded, upcoming: pUpcoming } = classifyByStatus(providerToday);
-
-    // Fallback fixtures (from featuredMatches API)
-    const fallbackFlat: FeaturedMatch[] = featuredMatches
-      .reduce((acc, d) => acc.concat(d.matches), [] as FeaturedMatch[])
+    const providerToday = (providerFixturesByDate[todayStr] || [])
       .filter(isValidFixture)
-      .filter(excludeByRules);
-
-    const fallbackForDate = (dateStr: string) =>
-      fallbackFlat.filter((m) => toDateStr(m.fixture.date) === dateStr);
-
-    const { live: fLive, ended: fEnded, upcoming: fUpcoming } = classifyByStatus(
-      fallbackForDate(todayStr),
+      .filter((m) => toDateStr(m.fixture.date) === todayStr);
+    const providerTomorrow = (providerFixturesByDate[tomorrowStr] || [])
+      .filter(isValidFixture)
+      .filter((m) => toDateStr(m.fixture.date) === tomorrowStr);
+    const providerIn2 = (providerFixturesByDate[in2daysStr] || [])
+      .filter(isValidFixture)
+      .filter((m) => toDateStr(m.fixture.date) === in2daysStr);
+    const providerIn3 = (providerFixturesByDate[in3daysStr] || [])
+      .filter(isValidFixture)
+      .filter((m) => toDateStr(m.fixture.date) === in3daysStr);
+    const providerIn4 = (providerFixturesByDate[in4daysStr] || [])
+      .filter(isValidFixture)
+      .filter((m) => toDateStr(m.fixture.date) === in4daysStr);
+    const providerIn5 = (providerFixturesByDate[in5daysStr] || [])
+      .filter(isValidFixture)
+      .filter((m) => toDateStr(m.fixture.date) === in5daysStr);
+    const ordered = buildStrictSlidesFromProvider(
+      providerToday,
+      providerTomorrow,
+      providerIn2,
+      providerIn3,
+      [providerIn4, providerIn5],
+      classifyByStatus,
     );
-
-    const uniq = (src: FeaturedMatch[]) => {
-      const seen = new Set<number>();
-      return src.filter((m) => {
-        const id = m?.fixture?.id;
-        if (!id || seen.has(id)) return false;
-        seen.add(id);
-        return true;
-      });
-    };
-
-    const sortByDateAsc = (src: FeaturedMatch[]) =>
-      [...src].sort(
-        (a, b) => new Date(a.fixture.date).getTime() - new Date(b.fixture.date).getTime(),
-      );
-    const offsetOf = (m: FeaturedMatch) =>
-      differenceInCalendarDays(parseISO(toDateStr(m.fixture.date)), parseISO(todayStr));
-
-    // Merge duplicates by fixture id preferring latest status (ended > live > upcoming)
-    const statusRank = (s: string) => {
-      if (["FT","AET","PEN","AWD","WO"].includes(s)) return 3;
-      if (["LIVE","LIV","1H","HT","2H","ET","BT","P","INT"].includes(s)) return 2;
-      return 1; // upcoming or others
-    };
-    const mergePreferLatest = (lists: FeaturedMatch[]) => {
-      const byId: Record<number, FeaturedMatch> = {};
-      for (const m of lists) {
-        const id = m.fixture.id;
-        const prev = byId[id];
-        if (!prev || statusRank(m.fixture.status.short) >= statusRank(prev.fixture.status.short)) {
-          byId[id] = m;
-        }
-      }
-      return Object.values(byId);
-    };
-
-    const todayMerged = mergePreferLatest([
-      ...pLive,
-      ...pEnded,
-      ...pUpcoming,
-      ...fLive,
-      ...fEnded,
-      ...fUpcoming,
-    ]);
-    const { live: todayLiveRaw, ended: todayEndedRaw, upcoming: todayUpcomingRaw } = classifyByStatus(
-      sortByDateAsc(uniq(todayMerged.filter((m) => offsetOf(m) === 0))),
-    );
-    const todayLive = todayLiveRaw;
-    const todayEnded = todayEndedRaw;
-    const todayUpcoming = todayUpcomingRaw;
-
-    const tomorrowList = sortByDateAsc(
-      uniq((providerTomorrow.length ? providerTomorrow : fallbackForDate(tomorrowStr)).filter((m) => offsetOf(m) === 1)),
-    );
-    const in2daysList = sortByDateAsc(
-      uniq((providerIn2.length ? providerIn2 : fallbackForDate(in2daysStr)).filter((m) => offsetOf(m) === 2)),
-    );
-    const in3daysList = sortByDateAsc(
-      uniq((providerIn3.length ? providerIn3 : fallbackForDate(in3daysStr)).filter((m) => offsetOf(m) === 3)),
-    );
-    const laterList = sortByDateAsc(
-      uniq(
-        (providerLater.length
-          ? providerLater
-          : laterDates.flatMap((ds) => fallbackForDate(ds))).filter((m) => {
-            const off = offsetOf(m);
-            return off === 4 || off === 5;
-          }),
-      ),
-    );
-
-    const ordered = buildSlides(
-      [...todayLive],
-      [...todayEnded],
-      [...todayUpcoming],
-      [...tomorrowList],
-      [...in2daysList],
-      [...in3daysList],
-      [...laterList],
-    );
-    return uniq(ordered);
-  }, [providerFixturesByDate, featuredMatches, toDateStr]);
+    return ordered;
+  }, [providerFixturesByDate, todayStr, tomorrowStr, in2daysStr, in3daysStr, in4daysStr, in5daysStr]);
 
   const currentMatch = useMemo(() => {
     return allMatches[currentMatchIndex];
   }, [allMatches, currentMatchIndex]);
+
+  const shortLeagueName = useCallback((id: number, name: string, lang: string) => {
+    const n = name || "";
+    const lower = n.toLowerCase();
+    if (lang === "en") {
+      if (id === 2 || lower.includes("champions league")) return "Champions League";
+      if (id === 3 || lower.includes("europa league")) return "Europa League";
+      if (id === 848 || lower.includes("conference league")) return "Conference League";
+      const cleaned = n.replace(/^UEFA\s+/i, "").replace(/^FIFA\s+/i, "").replace(/^The\s+/i, "");
+      if (cleaned.length > 24 && cleaned.toLowerCase().includes("europa conference league")) return "Conference League";
+      return cleaned;
+    }
+    return n.replace(/^UEFA\s+/i, "").replace(/^FIFA\s+/i, "").replace(/^The\s+/i, "");
+  }, []);
+  useEffect(() => {
+    if (isLoading && allMatches.length > 0) {
+      setIsLoading(false);
+    }
+  }, [isLoading, allMatches.length]);
 
   useEffect(() => {
     if (currentMatchIndex >= allMatches.length && allMatches.length > 0) {
@@ -2361,7 +2186,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
   // Optional: expose test runner in dev (run once)
   useEffect(() => {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       try {
         import("@/lib/featuredSort.test")
           .then((mod) => {
@@ -2522,7 +2347,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     }
   }, [currentMatch, extractDominantColorFromLogo, teamLogoColors]);
 
-  // Countdown timer effect for upcoming matches
+  // Countdown timer effect for upcoming matches (today only)
   useEffect(() => {
     if (!currentMatch) {
       setCountdownTimer("--:--:--");
@@ -2533,6 +2358,18 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
     // Only show countdown for upcoming matches
     if (!statusInfo.isUpcoming) {
+      setCountdownTimer("");
+      return;
+    }
+
+    try {
+      const matchDateStr = toDateStr(currentMatch.fixture.date);
+      if (matchDateStr !== todayStr) {
+        // Do not run timer for non-today matches
+        setCountdownTimer("");
+        return;
+      }
+    } catch {
       setCountdownTimer("");
       return;
     }
@@ -2595,7 +2432,7 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
         clearInterval(interval);
       }
     };
-  }, [currentMatch]);
+  }, [currentMatch, todayStr, toDateStr]);
 
   const getEnhancedTeamColor = useCallback(
     (teamName: string, isHome: boolean = false) => {
@@ -2637,29 +2474,9 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
     });
   }, []);
 
-  if (isLoading && allMatches.length === 0) {
+  if (isLoading && allMatches.length === 0 && !((providerFixturesByDate[todayStr] || []).length > 0)) {
     return (
       <>
-        <div style={{ display: "none" }}>
-          {loaderCount >= 1 && (
-            <MyNewLeague2 selectedDate={toDateStr(new Date())} onFixturesLoad={handleFixturesLoadForDate(toDateStr(new Date()))} />
-          )}
-          {loaderCount >= 2 && (
-            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 1))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 1)))} />
-          )}
-          {loaderCount >= 3 && (
-            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 2))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 2)))} />
-          )}
-          {loaderCount >= 4 && (
-            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 3))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 3)))} />
-          )}
-          {loaderCount >= 5 && (
-            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 4))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 4)))} />
-          )}
-          {loaderCount >= 6 && (
-            <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 5))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 5)))} />
-          )}
-        </div>
         <Card className="px-0 pt-0 pb-2 relative shadow-md mb-4">
           <Badge
             variant="secondary"
@@ -2723,23 +2540,23 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
   return (
     <>
       <div style={{ display: "none" }}>
-        {loaderCount >= 1 && (
-          <MyNewLeague2 selectedDate={toDateStr(new Date())} onFixturesLoad={handleFixturesLoadForDate(toDateStr(new Date()))} />
+        {loadedDates.has(todayStr) && (
+          <MyNewLeague2 selectedDate={todayStr} onFixturesLoad={handleFixturesLoadForDate(todayStr)} />
         )}
-        {loaderCount >= 2 && (
-          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 1))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 1)))} />
+        {loadedDates.has(tomorrowStr) && (
+          <MyNewLeague2 selectedDate={tomorrowStr} onFixturesLoad={handleFixturesLoadForDate(tomorrowStr)} />
         )}
-        {loaderCount >= 3 && (
-          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 2))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 2)))} />
+        {loadedDates.has(in2daysStr) && (
+          <MyNewLeague2 selectedDate={in2daysStr} onFixturesLoad={handleFixturesLoadForDate(in2daysStr)} />
         )}
-        {loaderCount >= 4 && (
-          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 3))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 3)))} />
+        {loadedDates.has(in3daysStr) && (
+          <MyNewLeague2 selectedDate={in3daysStr} onFixturesLoad={handleFixturesLoadForDate(in3daysStr)} />
         )}
-        {loaderCount >= 5 && (
-          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 4))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 4)))} />
+        {loadedDates.has(in4daysStr) && (
+          <MyNewLeague2 selectedDate={in4daysStr} onFixturesLoad={handleFixturesLoadForDate(in4daysStr)} />
         )}
-        {loaderCount >= 6 && (
-          <MyNewLeague2 selectedDate={toDateStr(addDays(new Date(), 5))} onFixturesLoad={handleFixturesLoadForDate(toDateStr(addDays(new Date(), 5)))} />
+        {loadedDates.has(in5daysStr) && (
+          <MyNewLeague2 selectedDate={in5daysStr} onFixturesLoad={handleFixturesLoadForDate(in5daysStr)} />
         )}
       </div>
       <Card className="px-0 pt-0 pb-2 relative shadow-md mb-4 overflow-hidden bg-white dark:bg-gray-800">
@@ -2885,35 +2702,22 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                         className="w-6 h-6"
                         fallbackSrc="/assets/fallback-logo.svg"
                         secondarySrc={currentMatch.league.logo || undefined}
+                        loading="eager"
+                        priority="high"
                       />
                       <span
-                        className="text-sm font-medium text-gray-700 dark:text-gray-300 text-center"
+                        className="text-sm font-medium text-gray-700 dark:text-gray-300 text-center truncate max-w-[220px]"
                         title={`League ID: ${currentMatch.league.id} | ${currentMatch.league.name} | ${currentMatch.league.country}`}
                       >
                         {(() => {
-                          // First try smart league translation
-                          const smartTranslation =
-                            smartLeagueCountryTranslation.translateLeagueName(
-                              currentMatch.league.name,
-                              currentLanguage,
-                            );
-
-                          // If smart translation worked (different from original), use it
-                          if (smartTranslation !== currentMatch.league.name) {
-                            console.log(
-                              `🎯 [League Translation] Smart: "${currentMatch.league.name}" → "${smartTranslation}"`,
-                            );
-                            return smartTranslation;
-                          }
-
-                          // Fallback to context translation
-                          const contextTranslation = translateLeagueName(
+                          const smartTranslation = smartLeagueCountryTranslation.translateLeagueName(
                             currentMatch.league.name,
+                            currentLanguage,
                           );
-                          console.log(
-                            `🔄 [League Translation] Context: "${currentMatch.league.name}" → "${contextTranslation}"`,
-                          );
-                          return contextTranslation;
+                          const base = smartTranslation !== currentMatch.league.name
+                            ? smartTranslation
+                            : translateLeagueName(currentMatch.league.name);
+                          return shortLeagueName(currentMatch.league.id, base, currentLanguage);
                         })()}
                       </span>
 
@@ -3150,13 +2954,13 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
                           {/* Home team colored bar and logo */}
 
                           <div
-                            className="h-full w-[calc(50%+20px)] ml-[25px] transition-all duration-200 ease-in-out opacity-100 relative "
+                            className="h-full w-[calc(50%+20px)] ml-[25px] transition-all duration-700 ease-in-out opacity-100 relative "
                             style={{
                               background: getEnhancedTeamColor(
                                 currentMatch?.teams?.home?.name || "Home Team",
                                 true,
                               ),
-                              transition: "all 0.2s ease-in-out",
+                              transition: "all 0.6s ease-in-out",
                               right: "-15px",
                             }}
                           >
@@ -3325,13 +3129,13 @@ const MyHomeFeaturedMatchNew: React.FC<MyHomeFeaturedMatchNewProps> = ({
 
                           {/* Away team colored bar and logo */}
                           <div
-                            className="h-full w-[calc(50%+16px)] mr-[45px] transition-all duration-200 ease-in-out opacity-100"
+                            className="h-full w-[calc(50%+16px)] mr-[45px] transition-all duration-700 ease-in-out opacity-100"
                             style={{
                               background: getEnhancedTeamColor(
                                 currentMatch?.teams?.away?.name || "Away Team",
                                 false,
                               ),
-                              transition: "all 0.2s ease-in-out",
+                              transition: "all 0.6s ease-in-out",
                               clipPath:
                                 "polygon(15px 0, 100% 0, 100% 100%, 0 100%)",
                               marginLeft: "-15px",

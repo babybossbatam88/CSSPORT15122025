@@ -1,5 +1,5 @@
 import React, { useState, Suspense } from "react";
-import { lazyWithRetry } from "@/lib/lazyWithRetry";
+import { lazyWithRetry, preload } from "@/lib/lazyWithRetry";
 import { useSelector } from "react-redux";
 import { RootState } from "@/lib/store";
 import { useDeviceInfo } from "@/hooks/use-mobile";
@@ -30,9 +30,9 @@ const MyRightContent: React.FC = () => {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const { isMobile } = useDeviceInfo();
 
-  React.useEffect(() => {
-    import("@/components/matches/MyHomeFeaturedMatchNew").catch(() => {});
-  }, []);
+  if (typeof window !== "undefined") {
+    preload(() => import("@/components/matches/MyHomeFeaturedMatchNew"));
+  }
 
   const handleMatchCardClick = (fixture: any) => {
     console.log("🎯 [MyRightContent] Match selected:", {

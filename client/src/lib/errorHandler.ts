@@ -333,6 +333,7 @@ export const setupGlobalErrorHandlers = () => {
     if (
       message.includes('Failed to load resource') ||
       message.includes('net::ERR_FAILED') ||
+      message.includes('net::ERR_ABORTED') ||
       message.includes('net::ERR_INTERNET_DISCONNECTED') ||
       message.includes('net::ERR_NETWORK_IO_SUSPENDED') ||
       message.includes('ChunkLoadError') ||

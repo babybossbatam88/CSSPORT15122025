@@ -128,18 +128,14 @@ const MyAllLeagueList: React.FC<MyAllLeagueListProps> = ({ selectedDate }) => {
     const liveStatuses = new Set(["LIVE", "LIV", "1H", "HT", "2H", "ET", "BT", "P", "INT"]);
     const seenFixtures = new Set<number>();
 
-    // Pre-filter fixtures by date
     const validFixtures = allFixtures.filter(fixture => {
       if (!fixture?.fixture?.date || !fixture?.league?.id || !fixture?.fixture?.id) return false;
       if (seenFixtures.has(fixture.fixture.id)) return false;
-
-      const fixtureDateString = new Date(fixture.fixture.date).toISOString().split('T')[0];
+      const fixtureDateString = format(new Date(fixture.fixture.date), "yyyy-MM-dd");
       const isValidDate = fixtureDateString === selectedDate;
-
       if (isValidDate) {
         seenFixtures.add(fixture.fixture.id);
       }
-
       return isValidDate;
     });
 

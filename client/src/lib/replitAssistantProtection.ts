@@ -70,23 +70,37 @@ class ReplitAssistantProtection {
 
 export const replitProtection = ReplitAssistantProtection.getInstance();
 
-// Global rate limiting for fetch operations
+// Conservative rate limiting only for app API calls, never for Vite/HMR
 const originalFetch = window.fetch;
-let lastFetchTime = 0;
-const minFetchInterval = 200; // Minimum 200ms between fetches
+let lastApiFetchTime = 0;
+const minApiInterval = 200;
 
 window.fetch = async (...args) => {
-  const now = Date.now();
-  const timeSinceLastFetch = now - lastFetchTime;
-  
-  if (timeSinceLastFetch < minFetchInterval) {
-    await new Promise(resolve => 
-      setTimeout(resolve, minFetchInterval - timeSinceLastFetch)
-    );
+  try {
+    const req = args[0] as Request | string;
+    const url = typeof req === 'string' ? req : req?.url;
+    const isApi = url?.includes('/api');
+    const isViteClient = url?.includes('/@vite') || url?.includes('@vite/client');
+    const isRootPing = url === '/' || url?.endsWith('://localhost:5000/') || url?.endsWith('://0.0.0.0:5000/');
+
+    if (import.meta.env.DEV) {
+      return originalFetch(...args);
+    }
+
+    if (!isApi || isViteClient || isRootPing) {
+      return originalFetch(...args);
+    }
+
+    const now = Date.now();
+    const since = now - lastApiFetchTime;
+    if (since < minApiInterval) {
+      await new Promise((r) => setTimeout(r, minApiInterval - since));
+    }
+    lastApiFetchTime = Date.now();
+    return originalFetch(...args);
+  } catch {
+    return originalFetch(...args);
   }
-  
-  lastFetchTime = Date.now();
-  return originalFetch(...args);
 };
 
 console.log('🛡️ Replit Assistant Protection System initialized');

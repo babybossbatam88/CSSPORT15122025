@@ -7,6 +7,39 @@ import sharp from 'sharp';
 // Mock/Placeholder for external services and utilities
 // In a real application, these would be imported from their respective modules
 const logoCache = new Map();
+let redisClient: any = null;
+async function getRedis() {
+  if (redisClient) return redisClient;
+  try {
+    const mod = await import('redis');
+    const client = mod.createClient({ url: process.env.REDIS_URL });
+    client.on('error', () => {});
+    await client.connect();
+    redisClient = client;
+    return redisClient;
+  } catch {
+    return null;
+  }
+}
+function bufToBase64(b: Buffer) { return b.toString('base64'); }
+function base64ToBuf(s: string) { return Buffer.from(s, 'base64'); }
+async function cacheGetBuffer(key: string): Promise<Buffer | null> {
+  const client = await getRedis();
+  if (client) {
+    const val = await client.get(key);
+    return val ? base64ToBuf(val) : null;
+  }
+  const v = logoCache.get(key);
+  return v || null;
+}
+async function cacheSetBuffer(key: string, value: Buffer, ttlSeconds: number): Promise<void> {
+  const client = await getRedis();
+  if (client) {
+    await client.set(key, bufToBase64(value), { EX: ttlSeconds });
+    return;
+  }
+  logoCache.set(key, value);
+}
 const rapidApiService = {
   getTeamById: async (teamId: number) => {
     console.log(`Mock: Fetching team ${teamId} from RapidAPI`);
@@ -46,7 +79,7 @@ router.get('/league-logo/:leagueId', async (req, res) => {
 
     // In-memory cache
     const cacheKey = `league-png-${leagueId}`;
-    const cached = logoCache.get(cacheKey);
+    const cached = await cacheGetBuffer(cacheKey);
     if (cached) {
       res.set({
         'Content-Type': 'image/png',
@@ -95,7 +128,7 @@ router.get('/league-logo/:leagueId', async (req, res) => {
       });
     });
 
-    logoCache.set(cacheKey, logoData);
+    await cacheSetBuffer(cacheKey, logoData, 86400);
     // Set appropriate headers and send the image
     res.set({
       'Content-Type': 'image/png',
@@ -172,13 +205,13 @@ router.get('/league-logo/:leagueId', async (req, res) => {
 router.get('/league-logo/square/:leagueId', async (req, res) => {
   try {
     const { leagueId } = req.params;
-    const { size = '32' } = req.query as { size?: string };
+    const { size = '32', format = 'webp' } = req.query as { size?: string; format?: string };
 
-    const cacheKey = `league-square-${leagueId}-${size}`;
-    const cached = logoCache.get(cacheKey);
+    const cacheKey = `league-square-${leagueId}-${size}-${String(format)}`;
+    const cached = await cacheGetBuffer(cacheKey);
     if (cached) {
       res.set({
-        'Content-Type': 'image/webp',
+        'Content-Type': String(format) === 'avif' ? 'image/avif' : 'image/webp',
         'Cache-Control': 'public, max-age=86400',
         'Access-Control-Allow-Origin': '*',
         'Content-Length': cached.length,
@@ -196,14 +229,12 @@ router.get('/league-logo/square/:leagueId', async (req, res) => {
 
     const buffer = Buffer.from(await response.arrayBuffer());
     const targetSize = Math.max(24, Math.min(256, parseInt(String(size), 10) || 32));
-    const optimized = await sharp(buffer)
-      .resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer();
+    let pipeline = sharp(buffer).resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true });
+    const optimized = String(format) === 'avif' ? await pipeline.avif({ quality: 60 }).toBuffer() : await pipeline.webp({ quality: 80 }).toBuffer();
 
-    logoCache.set(cacheKey, optimized);
+    await cacheSetBuffer(cacheKey, optimized, 86400);
     res.set({
-      'Content-Type': 'image/webp',
+      'Content-Type': String(format) === 'avif' ? 'image/avif' : 'image/webp',
       'Cache-Control': 'public, max-age=86400',
       'Access-Control-Allow-Origin': '*',
       'Content-Length': optimized.length,
@@ -337,7 +368,7 @@ router.get('/team-logo/:teamId', async (req, res) => {
 // Square team logo proxy endpoint (optimized WebP + cache)
 router.get('/team-logo/square/:teamId', async (req, res) => {
   const { teamId } = req.params;
-  const { size = '64', sport = 'football', teamName } = req.query;
+  const { size = '64', sport = 'football', teamName, format = 'webp' } = req.query;
 
   try {
     console.log(`🔲 [Logo Proxy] Fetching square team logo for ID: ${teamId}, sport: ${sport}${teamName ? ` (${teamName})` : ''}`);
@@ -352,18 +383,18 @@ router.get('/team-logo/square/:teamId', async (req, res) => {
     const sportPath = sport === 'basketball' ? 'basketball' : 'football';
     const apiSportsUrl = `https://media.api-sports.io/${sportPath}/teams/${teamId}.png`;
 
-    const cacheKey = `team-square-${sportPath}-${teamId}-${size}`;
-    const cached = logoCache.get(cacheKey);
-    if (cached) {
-      res.set({
-        'Content-Type': 'image/webp',
-        'Cache-Control': 'public, max-age=604800',
-        'Access-Control-Allow-Origin': '*',
-        'Content-Length': cached.length,
-      });
-      res.send(cached);
-      return;
-    }
+  const cacheKey = `team-square-${sportPath}-${teamId}-${size}-${String(format)}`;
+  const cached = await cacheGetBuffer(cacheKey);
+  if (cached) {
+    res.set({
+      'Content-Type': String(format) === 'avif' ? 'image/avif' : 'image/webp',
+      'Cache-Control': 'public, max-age=604800',
+      'Access-Control-Allow-Origin': '*',
+      'Content-Length': cached.length,
+    });
+    res.send(cached);
+    return;
+  }
 
     const sourcePng = await new Promise<Buffer>((resolve, reject) => {
       const request = https.get(apiSportsUrl, {
@@ -387,19 +418,19 @@ router.get('/team-logo/square/:teamId', async (req, res) => {
     });
 
     const targetSize = Math.max(24, Math.min(256, parseInt(String(size), 10) || 64));
-    const optimized = await sharp(sourcePng)
-      .resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer();
+  {
+    let pipeline = sharp(sourcePng).resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true });
+    var optimized = String(format) === 'avif' ? await pipeline.avif({ quality: 60 }).toBuffer() : await pipeline.webp({ quality: 80 }).toBuffer();
+  }
 
-    logoCache.set(cacheKey, optimized);
-    res.set({
-      'Content-Type': 'image/webp',
-      'Cache-Control': 'public, max-age=604800',
-      'Content-Length': optimized.length,
-      'Access-Control-Allow-Origin': '*'
-    });
-    res.send(optimized);
+  await cacheSetBuffer(cacheKey, optimized, 604800);
+  res.set({
+    'Content-Type': String(format) === 'avif' ? 'image/avif' : 'image/webp',
+    'Cache-Control': 'public, max-age=604800',
+    'Content-Length': optimized.length,
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.send(optimized);
     console.log(`✅ [Logo Proxy] Served optimized WEBP square team logo for ID: ${teamId} (${optimized.length} bytes, ${targetSize}x${targetSize})`);
   } catch (error) {
     console.error(`❌ [Logo Proxy] Failed to fetch/optimize square team logo for ID: ${teamId}:`, (error as any)?.message || 'Unknown error');
@@ -429,7 +460,7 @@ router.get('/team-logo/square/:teamId', async (req, res) => {
 // Circular team logo proxy endpoint (optimized WebP + cache)
 router.get('/team-logo/circular/:teamId', async (req, res) => {
   const { teamId } = req.params;
-  const { size = '32', sport = 'football' } = req.query;
+  const { size = '32', sport = 'football', format = 'webp' } = req.query;
 
   try {
     console.log(`⭕ [Logo Proxy] Fetching circular team logo for ID: ${teamId}, sport: ${sport}`);
@@ -437,18 +468,18 @@ router.get('/team-logo/circular/:teamId', async (req, res) => {
     const sportPath = sport === 'basketball' ? 'basketball' : 'football';
     const apiSportsUrl = `https://media.api-sports.io/${sportPath}/teams/${teamId}.png`;
 
-    const cacheKey = `team-circular-${sportPath}-${teamId}-${size}`;
-    const cached = logoCache.get(cacheKey);
-    if (cached) {
-      res.set({
-        'Content-Type': 'image/webp',
-        'Cache-Control': 'public, max-age=604800',
-        'Access-Control-Allow-Origin': '*',
-        'Content-Length': cached.length,
-      });
-      res.send(cached);
-      return;
-    }
+  const cacheKey = `team-circular-${sportPath}-${teamId}-${size}-${String(format)}`;
+  const cached = await cacheGetBuffer(cacheKey);
+  if (cached) {
+    res.set({
+      'Content-Type': String(format) === 'avif' ? 'image/avif' : 'image/webp',
+      'Cache-Control': 'public, max-age=604800',
+      'Access-Control-Allow-Origin': '*',
+      'Content-Length': cached.length,
+    });
+    res.send(cached);
+    return;
+  }
 
     const logoPng = await new Promise<Buffer>((resolve, reject) => {
       const request = https.get(apiSportsUrl, {
@@ -476,23 +507,36 @@ router.get('/team-logo/circular/:teamId', async (req, res) => {
     });
 
     const targetSize = Math.max(24, Math.min(256, parseInt(String(size), 10) || 32));
-    const optimized = await sharp(logoPng)
-      .resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer();
+  {
+    let pipeline = sharp(logoPng).resize(targetSize, targetSize, { fit: 'contain', withoutEnlargement: true });
+    var optimized = String(format) === 'avif' ? await pipeline.avif({ quality: 60 }).toBuffer() : await pipeline.webp({ quality: 80 }).toBuffer();
+  }
 
-    logoCache.set(cacheKey, optimized);
-    res.set({
-      'Content-Type': 'image/webp',
-      'Cache-Control': 'public, max-age=604800',
-      'Access-Control-Allow-Origin': '*',
-      'Content-Length': optimized.length,
-    });
+  await cacheSetBuffer(cacheKey, optimized, 604800);
+  res.set({
+    'Content-Type': String(format) === 'avif' ? 'image/avif' : 'image/webp',
+    'Cache-Control': 'public, max-age=604800',
+    'Access-Control-Allow-Origin': '*',
+    'Content-Length': optimized.length,
+  });
     res.send(optimized);
     console.log(`✅ [Logo Proxy] Served optimized WEBP circular team logo for ID: ${teamId} (${optimized.length} bytes)`);
   } catch (error) {
     console.error(`❌ [Logo Proxy] Failed to fetch circular team logo for ID: ${teamId}:`, error);
     res.redirect('/assets/fallback-logo.svg');
+  }
+});
+
+router.post('/cache/clear', async (req, res) => {
+  try {
+    logoCache.clear();
+    const client = await getRedis();
+    if (client) {
+      try { await client.flushAll(); } catch {}
+    }
+    res.json({ cleared: true });
+  } catch {
+    res.status(500).json({ cleared: false });
   }
 });
 

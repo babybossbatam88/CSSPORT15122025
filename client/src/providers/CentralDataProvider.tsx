@@ -6,6 +6,7 @@ import { FixtureResponse } from '@/types/fixtures';
 import { CACHE_DURATIONS } from '@/lib/cacheConfig';
 import { MySmartTimeFilter } from '@/lib/MySmartTimeFilter';
 import { shouldExcludeFixture } from '@/lib/exclusionFilters';
+import { apiRequest } from '@/lib/apiService';
 
 interface CentralDataContextType {
   fixtures: FixtureResponse[];
@@ -57,7 +58,8 @@ export function CentralDataProvider({ children, selectedDate }: CentralDataProvi
           }
         }, 8000);
 
-        const response = await fetch(`/api/fixtures/date/${validDate}?all=true`, {
+        const response = await apiRequest("GET", `/api/fixtures/date/${validDate}`, {
+          params: { all: true },
           signal: controller.signal,
           headers: {
             'Accept': 'application/json',
@@ -65,11 +67,7 @@ export function CentralDataProvider({ children, selectedDate }: CentralDataProvi
             'Cache-Control': 'no-cache',
             'Pragma': 'no-cache'
           },
-          // Add explicit network settings for better reliability
-          cache: 'no-cache',
-          mode: 'cors',
-          credentials: 'same-origin',
-          keepalive: false
+          timeoutMs: 8000
         });
 
         // Clear timeout on successful response
@@ -266,12 +264,13 @@ export function CentralDataProvider({ children, selectedDate }: CentralDataProvi
           }
         }, 10000);
 
-        const response = await fetch('/api/fixtures/live', {
+        const response = await apiRequest("GET", '/api/fixtures/live', {
           signal: controller.signal,
           headers: {
             'Accept': 'application/json',
             'Content-Type': 'application/json',
-          }
+          },
+          timeoutMs: 10000
         });
 
         // Clear timeout on successful response

@@ -654,6 +654,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
     32, 38, 39, 29, 15, 78, 140, 135, 79, 61, 2, 4, 10, 11, 848, 886, 1022, 772,
     307, 71, 3, 5, 531, 22, 72, 73, 75, 76, 233, 301, 908, 1169, 23, 253,
     850, 893, 921, 130, 128, 493, 239, 265, 237, 235, 743, 667,
+    7902, 860, 7566, 1039,
   ];
 
   // Helper function to add delay between requests
@@ -1078,81 +1079,129 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
   const priorityLeagues = [39, 3, 140, 78, 135, 2, 233]; // Include Egypt Premier League (233)
   const regularLeagues = leagueIds.filter(id => !priorityLeagues.includes(id));
 
-  // Fetch fixtures for all leagues using optimized batch endpoint
+  // Split into primary (immediate) and secondary (background) leagues
+  const PRIMARY_LEAGUE_COUNT = 3;
+  const primaryLeagueIds = priorityLeagues
+    .slice(0, PRIMARY_LEAGUE_COUNT)
+    .filter((id) => leagueIds.includes(id));
+  const secondaryLeagueIds = regularLeagues.filter(
+    (id) => !primaryLeagueIds.includes(id),
+  );
+
+  // Fetch fixtures for primary leagues first (small payload → fast paint)
   const dispatch = useAppDispatch();
   const {
-    data: allFixtures,
-    isLoading,
-    error,
-    isFetching,
+    data: primaryFixtures,
+    isLoading: isLoadingPrimary,
+    error: errorPrimary,
+    isFetching: isFetchingPrimary,
   } = useQuery({
-    queryKey: ["myNewLeague2", "allFixtures", selectedDate],
+    queryKey: ["myNewLeague2", "fixtures", "primary", selectedDate, primaryLeagueIds],
     queryFn: async (): Promise<FixtureData[]> => {
-      console.log(
-        `🎯 [MyNewLeague2] Using optimized batch endpoint for ${leagueIds.length} leagues on ${selectedDate}`,
-      );
-
       try {
-        // Use the optimized batch endpoint - ONE request instead of 46!
-        const response = await fetch("/api/leagues/batch/fixtures", {
-          method: "POST",
-          body: JSON.stringify({
-            leagueIds: leagueIds,
-            date: selectedDate
-          }),
-          headers: {
-            'Content-Type': 'application/json'
-          }
+        const response = await apiRequest("POST", "/api/leagues/batch/fixtures", {
+          data: { leagueIds: primaryLeagueIds, date: selectedDate },
+          headers: { "Content-Type": "application/json" },
+          timeoutMs: 10000,
         });
-
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
-
         const data = await response.json();
         const rawFixtures = data.fixtures || [];
         const fixtures = rawFixtures.filter((f: any) => {
-          const name = (f?.league?.name || '').toLowerCase();
-          const country = (f?.league?.country || '').toLowerCase();
-          const isCup = name.includes('cup');
-          const isExcludedCountryCup = isCup && (country === 'russia' || country === 'chile');
+          const name = (f?.league?.name || "").toLowerCase();
+          const country = (f?.league?.country || "").toLowerCase();
+          const isCup = name.includes("cup");
+          const isExcludedCountryCup =
+            isCup && (country === "russia" || country === "chile");
           return !isExcludedCountryCup;
         });
-
-        console.log(`✅ [MyNewLeague2] Batch fetch complete:`, {
-          totalLeagues: leagueIds.length,
-          totalFixtures: fixtures.length,
-          dateRange: data.dateRange,
-          meta: data.meta
-        });
-
-        // Learn teams from fixtures
         if (fixtures.length > 0) {
           smartTeamTranslation.learnTeamsFromFixtures(fixtures);
         }
-
         return fixtures;
-
       } catch (error) {
-        console.error("🚨 [MyNewLeague2] Error in batch fetch:", error);
+        console.error("🚨 [MyNewLeague2] Error in primary batch fetch:", error);
         throw error;
       }
     },
-    // Apply dynamic cache configuration
     staleTime: dynamicCacheConfig.staleTime,
     refetchInterval: dynamicCacheConfig.refetchInterval as number | false,
     refetchOnWindowFocus: dynamicCacheConfig.refetchOnWindowFocus,
     refetchOnReconnect: dynamicCacheConfig.refetchOnReconnect,
-    // Additional configuration for better UX
-    retry: (failureCount: number, error: Error): boolean => {
-      // Don't retry too aggressively for historical data (no refetchInterval)
-      if (!dynamicCacheConfig.refetchInterval) return failureCount < 2;
-      // For live data, allow more retries
-      return failureCount < 3;
-    },
+    retry: (failureCount: number): boolean =>
+      dynamicCacheConfig.refetchInterval ? failureCount < 3 : failureCount < 2,
     retryDelay: (attemptIndex: number): number =>
       Math.min(1000 * 2 ** attemptIndex, 30000),
   });
+
+  // Fetch fixtures for remaining leagues in background
+  const {
+    data: secondaryFixtures,
+    isLoading: isLoadingSecondary,
+    error: errorSecondary,
+    isFetching: isFetchingSecondary,
+  } = useQuery({
+    queryKey: ["myNewLeague2", "fixtures", "secondary", selectedDate, secondaryLeagueIds],
+    queryFn: async (): Promise<FixtureData[]> => {
+      try {
+        const response = await apiRequest("POST", "/api/leagues/batch/fixtures", {
+          data: { leagueIds: secondaryLeagueIds, date: selectedDate },
+          headers: { "Content-Type": "application/json" },
+          timeoutMs: 12000,
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        const data = await response.json();
+        const rawFixtures = data.fixtures || [];
+        const fixtures = rawFixtures.filter((f: any) => {
+          const name = (f?.league?.name || "").toLowerCase();
+          const country = (f?.league?.country || "").toLowerCase();
+          const isCup = name.includes("cup");
+          const isExcludedCountryCup =
+            isCup && (country === "russia" || country === "chile");
+          return !isExcludedCountryCup;
+        });
+        if (fixtures.length > 0) {
+          smartTeamTranslation.learnTeamsFromFixtures(fixtures);
+        }
+        return fixtures;
+      } catch (error) {
+        console.error("🚨 [MyNewLeague2] Error in secondary batch fetch:", error);
+        // Secondary failures should not block initial UI
+        return [];
+      }
+    },
+    // Background settings can be slightly more lenient
+    staleTime: dynamicCacheConfig.staleTime,
+    refetchInterval: dynamicCacheConfig.refetchInterval as number | false,
+    refetchOnWindowFocus: dynamicCacheConfig.refetchOnWindowFocus,
+    refetchOnReconnect: dynamicCacheConfig.refetchOnReconnect,
+    retry: (failureCount: number): boolean =>
+      dynamicCacheConfig.refetchInterval ? failureCount < 2 : failureCount < 1,
+    retryDelay: (attemptIndex: number): number =>
+      Math.min(1000 * 2 ** attemptIndex, 30000),
+  });
+
+  // Combine fixtures progressively for rendering and store dispatch
+  const allFixtures = useMemo(
+    () => [...(primaryFixtures || []), ...(secondaryFixtures || [])],
+    [primaryFixtures, secondaryFixtures],
+  );
+  const isLoading = isLoadingPrimary && !(secondaryFixtures && secondaryFixtures.length > 0);
+  const isFetching = isFetchingPrimary || isFetchingSecondary;
+  const error = (errorPrimary as any) || null;
+
+  // Expand primary leagues by default for immediate visibility
+  useEffect(() => {
+    setExpandedLeagues((prev) => {
+      const next = new Set(prev);
+      primaryLeagueIds.forEach((id) => next.add(`league-${id}`));
+      return next;
+    });
+  }, [selectedDate]);
 
   const isTodaySelected = selectedDate === format(new Date(), "yyyy-MM-dd");
   const {
@@ -1160,7 +1209,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
   } = useQuery({
     queryKey: ["myNewLeague2", "liveSelective"],
     queryFn: async () => {
-      const res = await fetch("/api/fixtures/live/selective");
+      const res = await apiRequest("GET", "/api/fixtures/live/selective", { timeoutMs: 8000 });
       return res.ok ? res.json() : [];
     },
     enabled: isTodaySelected,
@@ -1937,7 +1986,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
       if (isEnded || shouldFinalize) {
         (async () => {
           try {
-            const res = await fetch(`/api/fixtures/${id}/events`);
+            const res = await apiRequest("GET", `/api/fixtures/${id}/events`, { timeoutMs: 8000 });
             if (!res.ok) return;
             const data = await res.json();
             const events = Array.isArray(data) ? data : data?.response || [];
@@ -2109,15 +2158,15 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
             return m;
           });
         } else {
-          // Fallback: derive final score from events
-          (async () => {
-            try {
-              const res = await fetch(`/api/fixtures/${matchId}/events`);
-              if (!res.ok) return;
-              const data = await res.json();
-              const events = Array.isArray(data) ? data : data?.response || [];
-              let home = 0;
-              let away = 0;
+        // Fallback: derive final score from events
+        (async () => {
+          try {
+            const res = await apiRequest("GET", `/api/fixtures/${matchId}/events`, { timeoutMs: 8000 });
+            if (!res.ok) return;
+            const data = await res.json();
+            const events = Array.isArray(data) ? data : data?.response || [];
+            let home = 0;
+            let away = 0;
               const homeId = fixture.teams?.home?.id;
               const awayId = fixture.teams?.away?.id;
               events.forEach((ev: any) => {
@@ -2402,7 +2451,7 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
             // UEFA competitions
             2, 3, 848, 531,
             // Other major leagues
-            5, 22, 1022, 772, 307, 71, 72, 301, 73, 75, 239, 233, 253,
+            5, 7902, 860, 7566, 1039, 22, 1022, 772, 307, 71, 72, 301, 73, 75, 239, 233, 253,
             // Friendlies after UEFA
             11, 10, 667,
           ];
@@ -2802,7 +2851,6 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
 
                         // Other Important Leagues
                         71: "Brazil", // Serie A Brazil
-                        531: "World", // CONMEBOL Copa America
                         22: "Argentina", // Primera Division
                         72: "Brazil", // Serie B Brazil
                         73: "England", // League One
@@ -3490,7 +3538,8 @@ const MyNewLeague2Component: React.FC<MyNewLeague2Props> = ({
                                 const penaltyAway =
                                   fixture.score?.penalty?.away;
                                 const hasPenaltyScores =
-                                  penaltyHome !== null && penaltyAway !== null;
+                                  typeof penaltyHome === "number" &&
+                                  typeof penaltyAway === "number";
 
                                 if (isPenaltyMatch && hasPenaltyScores) {
                                   const winnerTeam =
@@ -3614,8 +3663,7 @@ const LazyMyNewLeague2Wrapper: React.FC<MyNewLeague2Props> = (props) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const queryClient = useQueryClient();
-  const { t, translateLeagueName: contextTranslateLeagueName } =
-    useTranslation();
+  const { t } = useTranslation();
   const { hasIntersected } = useIntersectionObserver(containerRef, {
     threshold: 0.01, // Trigger even earlier
     rootMargin: "200px", // Start loading 200px before it comes into view
@@ -3640,8 +3688,8 @@ const LazyMyNewLeague2Wrapper: React.FC<MyNewLeague2Props> = (props) => {
     "allFixtures",
     props.selectedDate,
   ]);
-  const hasCachedData =
-    cachedData && Array.isArray(cachedData) && cachedData.length > 0;
+  const cachedFixtures = Array.isArray(cachedData) ? (cachedData as any[]) : [];
+  const hasCachedData = cachedFixtures.length > 0;
 
   // (unreachable after early return)
 

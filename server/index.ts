@@ -9,6 +9,8 @@ import { setupVite, serveStatic, log } from "./vite";
 import path from "path";
 
 const app = express();
+app.set("etag", "strong");
+app.set("trust proxy", 1);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 

@@ -72,6 +72,7 @@ const MyMatchdetailsScoreboard = ({
     translateLeagueName: contextTranslateLeagueName,
     translateTeamName,
     currentLanguage,
+    abbreviateLeagueName,
   } = useLanguage();
   const { t } = useTranslation();
 
@@ -638,7 +639,7 @@ const MyMatchdetailsScoreboard = ({
       <CardTitle className="text-md font-normal text-gray-900 dark:text-white text-center pt-2">
         {translateTeamName(displayMatch.teams.home.name)} vs {translateTeamName(displayMatch.teams.away.name)}
         <div className="text-xs text-gray-400 dark:text-gray-300 font-normal text-center">
-          {translateEnhancedCountryName(displayMatch.league.country)}, {translateLeagueName(displayMatch.league.name)}
+          {translateEnhancedCountryName(displayMatch.league.country)}, {abbreviateLeagueName(displayMatch.league.name)}
         </div>
       </CardTitle>
       <CardHeader className="text-center"></CardHeader>

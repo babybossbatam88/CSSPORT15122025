@@ -1,4 +1,5 @@
 import { FixtureResponse } from '@/types/fixtures';
+import { apiRequest } from './queryClient';
 
 interface CachedFixture {
   fixture: FixtureResponse;
@@ -861,7 +862,7 @@ class FixtureCache {
   private async fetchAndCachePastDate(date: string): Promise<void> {
     try {
       console.log(`🔄 [fixtureCache] Background fetching fixtures for ${date}`);
-      const response = await fetch(`/api/fixtures/date/${date}?all=true`);
+      const response = await apiRequest("GET", `/api/fixtures/date/${date}`, { params: { all: true }, timeoutMs: 8000 } as any);
       const fixtures = await response.json();
 
       if (fixtures && fixtures.length > 0) {

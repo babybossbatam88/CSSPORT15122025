@@ -5,6 +5,9 @@ import { useDeviceInfo } from "@/hooks/use-mobile";
 import { getTeamLogoSources, TeamData } from '@/lib/teamLogoSources';
 import MyWorldTeamLogo from "./MyWorldTeamLogo";
 import MyCircularFlag from "./MyCircularFlag";
+import { CACHE_DURATIONS } from '@/lib/cacheConfig';
+import { getPersistentLogo, setPersistentLogo } from '@/lib/logoPersistentCache';
+import { logCacheOperation } from '@/lib/centralizedDebugCache';
 
 
 
@@ -133,7 +136,17 @@ const LazyImage: React.FC<LazyImageProps> = ({
     } else {
       // For deployment, log the team info for debugging
       console.log(`🔍 [LazyImage] DEPLOYMENT DEBUG - Team: ${alt}, Src: ${src}, CacheBusted: ${cacheBustedSrc}`);
-      setCurrentSrc(cacheBustedSrc);
+      (async () => {
+        const key = teamId ? `team_${teamId}_${teamName || 'unknown'}` : `generic_${alt || 'unknown'}`;
+        const persistent = await getPersistentLogo(key);
+        if (persistent && persistent.url) {
+          setCurrentSrc(persistent.url);
+          logCacheOperation('LazyImage', 'hit', key);
+        } else {
+          setCurrentSrc(cacheBustedSrc);
+          logCacheOperation('LazyImage', 'miss', key);
+        }
+      })();
       setImageError(false);
       setLoadAttempt(0);
     }
@@ -183,7 +196,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
 
     // For deployment: Try our API endpoint without cache-busting first
     if (teamId && teamName && !target.src.includes('/api/team-logo/')) {
-      const apiUrl = `/api/team-logo/square/${teamId}?size=32&t=${Date.now()}`;
+      const apiUrl = `/api/team-logo/square/${teamId}?size=64`;
       console.log(`🔄 [LazyImage] DEPLOYMENT RETRY - Trying API endpoint: ${apiUrl}`);
       setCurrentSrc(apiUrl);
       return;
@@ -324,6 +337,10 @@ const LazyImage: React.FC<LazyImageProps> = ({
     console.log(
       `💾 [LazyImage] Real logo loaded and ready for caching: ${currentSrc}`,
     );
+    const key = teamId ? `team_${teamId}_${teamName || 'unknown'}` : `generic_${alt || 'unknown'}`;
+    const ttl = teamId ? CACHE_DURATIONS.TWELVE_HOURS : CACHE_DURATIONS.SIX_HOURS;
+    setPersistentLogo(key, { url: currentSrc, updatedAt: Date.now(), ttl });
+    logCacheOperation('LazyImage', 'set', key);
     onLoad?.();
   }, [currentSrc, alt, loadAttempt, imageError, onLoad, teamName, teamId]); // Add teamName and teamId for completeness
 
@@ -407,7 +424,7 @@ const LazyImage: React.FC<LazyImageProps> = ({
         if (match) {
           const id = match[1];
           const base = `/api/team-logo/square/${id}`;
-          const variants = [32, 48, 64, 70, 96];
+          const variants = [64, 96];
           return variants.map((s) => `${base}?size=${s} ${s}w`).join(', ');
         }
         return undefined as any;

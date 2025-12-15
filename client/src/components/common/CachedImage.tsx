@@ -1,6 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { imageCache } from '../../lib/imageCache';
+import { CACHE_DURATIONS } from '@/lib/cacheConfig';
+import { getPersistentLogo, setPersistentLogo } from '@/lib/logoPersistentCache';
+import { logCacheOperation } from '@/lib/centralizedDebugCache';
 
 interface CachedImageProps {
   src: string;
@@ -49,8 +52,18 @@ export const CachedImage: React.FC<CachedImageProps> = ({
       const cached = imageCache.getCachedImage(cacheKey);
       if (cached && cached !== currentSrc) {
         setCurrentSrc(cached);
+        logCacheOperation('CachedImage', 'hit', cacheKey);
         return;
       }
+      (async () => {
+        const persistent = await getPersistentLogo(cacheKey);
+        if (persistent && persistent.url && persistent.url !== currentSrc) {
+          setCurrentSrc(persistent.url);
+          logCacheOperation('CachedImage', 'hit', cacheKey);
+          return;
+        }
+        logCacheOperation('CachedImage', 'miss', cacheKey);
+      })();
     }
     
     // Validate and potentially cache the new src
@@ -68,6 +81,9 @@ export const CachedImage: React.FC<CachedImageProps> = ({
     // Cache successful load
     if (cacheKey && currentSrc !== fallbackSrc) {
       imageCache.setCachedImage(cacheKey, currentSrc, imageType, 'loaded');
+      const ttl = imageType === 'team' ? CACHE_DURATIONS.TWELVE_HOURS : imageType === 'league' ? CACHE_DURATIONS.TWENTY_FOUR_HOURS : imageType === 'flag' ? CACHE_DURATIONS.TWENTY_FOUR_HOURS : CACHE_DURATIONS.SIX_HOURS;
+      setPersistentLogo(cacheKey, { url: currentSrc, updatedAt: Date.now(), ttl });
+      logCacheOperation('CachedImage', 'set', cacheKey);
     }
     
     onLoad?.();

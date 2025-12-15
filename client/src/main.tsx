@@ -40,7 +40,8 @@ if (import.meta.env.DEV) {
       if (
         message.includes('sandbox') ||
         message.includes('Unrecognized feature') ||
-        message.includes('Allow attribute will take precedence')
+        message.includes('Allow attribute will take precedence') ||
+        message.includes('[MyMainLayoutRight]')
       ) {
         return;
       }
@@ -51,7 +52,9 @@ if (import.meta.env.DEV) {
       const message = args.join(' ');
       if (
         message.includes('sandbox') ||
-        message.includes('Invalid or unexpected token') && message.includes('background.js')
+        message.includes('Invalid or unexpected token') && message.includes('background.js') ||
+        message.includes('net::ERR_NAME_NOT_RESOLVED') ||
+        message.includes('net::ERR_ABORTED')
       ) {
         return;
       }
@@ -60,6 +63,7 @@ if (import.meta.env.DEV) {
 
     // Make debugging functions available
     (window as any).printMissingCountriesReport = printMissingCountriesReport;
+    (window as any).__DEBUG__ = false;
   });
 }
 

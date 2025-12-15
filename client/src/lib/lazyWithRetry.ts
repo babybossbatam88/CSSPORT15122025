@@ -4,7 +4,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
   options: { retries?: number; delayMs?: number } = {},
 ) {
-  const { retries = 2, delayMs = 500 } = options;
+  const { retries = 4, delayMs = 500 } = options;
 
   return React.lazy(async () => {
     let lastError: unknown;
@@ -13,10 +13,17 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
         return await factory();
       } catch (err) {
         lastError = err;
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        const backoff = Math.min(delayMs * 2 ** attempt, 4000);
+        await new Promise((resolve) => setTimeout(resolve, backoff));
       }
     }
     throw lastError as Error;
   });
+}
+
+export async function preload(factory: () => Promise<{ default: any }>): Promise<void> {
+  try {
+    await factory();
+  } catch {}
 }
 
