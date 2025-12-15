@@ -1,0 +1,148 @@
+
+/* Calendar popup container */
+.calendar-popup {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+  z-index: 50;
+  padding: 20px;
+  margin-top: 4px;
+  min-width: 320px;
+  max-width: 320px;
+}
+
+/* Calendar header with month/year and navigation */
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  font-weight: 600;
+  color: #1a1a1a;
+  font-size: 16px;
+}
+
+.calendar-header button {
+  background: transparent;
+  border: none;
+  padding: 8px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+}
+
+.calendar-header button:hover {
+  background-color: #e9ecef;
+}
+
+/* Weekday headers */
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0;
+  margin-bottom: 12px;
+}
+
+.calendar-weekday {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: #6c757d;
+  padding: 8px 4px;
+}
+
+/* Calendar days grid */
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+/* Individual calendar day styling */
+.calendar-day {
+  background: transparent !important;
+  color: #495057 !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  width: 40px !important;
+  height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  transition: all 0.2s ease !important;
+  margin: 0 auto !important;
+}
+
+/* Today's date should have blue text by default */
+.calendar-day.today {
+  color: #007bff !important;
+  font-weight: 600 !important;
+  background-color: transparent !important;
+}
+
+/* Hover state should be light gray background */
+.calendar-day:hover {
+  background-color: #e9ecef !important;
+  color: #495057 !important;
+}
+
+/* Selected date should have blue background with white text */
+.calendar-day.selected {
+  background-color: #3b82f6 !important;
+  color: white !important;
+  font-weight: 600 !important;
+  transform: scale(1.05) !important;
+}
+
+/* Keep selected styling even on hover */
+.calendar-day.selected:hover {
+  background-color: #2563eb !important;
+  color: white !important;
+  transform: scale(1.05) !important;
+}
+
+/* If today is selected, use selected styling */
+.calendar-day.today.selected {
+  background-color: #3b82f6 !important;
+  color: white !important;
+  font-weight: 600 !important;
+  transform: scale(1.05) !important;
+}
+
+.calendar-day.today.selected:hover {
+  background-color: #2563eb !important;
+  color: white !important;
+  transform: scale(1.05) !important;
+}
+
+/* Today indicator at bottom */
+.today-indicator {
+  text-align: center;
+  margin-top: 16px;
+  padding: 10px;
+  color: #3b82f6;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-top: 1px solid #e5e7eb;
+  transition: all 0.2s ease;
+  background-color: transparent;
+  border-radius: 8px;
+}
+
+.today-indicator:hover {
+  color: #2563eb;
+  background-color: #f3f4f6;
+}
